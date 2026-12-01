@@ -96,6 +96,11 @@ if (!defined('CFGP_DEV_MODE')) {
     define('CFGP_DEV_MODE', false);
 }
 
+// Optional GEOAPI credential for local installations.
+if (!defined('CFGP_DEVELOPER_AUTHORIZATION')) {
+    define('CFGP_DEVELOPER_AUTHORIZATION', '');
+}
+
 // Session expire in % minutes
 if (!defined('CFGP_SESSION')) {
     define('CFGP_SESSION', 60); // 30 minutes

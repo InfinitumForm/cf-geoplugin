@@ -78,6 +78,7 @@ if (!class_exists('CFGP__Plugin__woocommerce', false)):
                 $this->add_action('woocommerce_update_options_cf_geoplugin_payment_restriction', 'cfgp_woocommerce_payment_settings_save');
                 // Disable payment gateways for specific users.
                 $this->add_filter('woocommerce_available_payment_gateways', 'cfgp_woocommerce_payment_disable');
+				$this->add_filter('woocommerce_paypal_payments_proceed_to_checkout_button_renderer_hook', 'cfgp_woocommerce_paypal_cart_renderer_enabled', 99);
             }
 
             // Save base currency value
@@ -858,6 +859,76 @@ if ($flag = CFGP_U::admin_country_flag($order->get_billing_country())) {
                 return apply_filters('cf_geoplugin_payment_restriction_settings', $settings);
             }
         }
+		
+		/**
+		 * Control the PayPal smart button renderer on the cart page.
+		 *
+		 * @param string $hook Original PayPal renderer hook.
+		 *
+		 * @return string
+		 */
+		public function cfgp_woocommerce_paypal_cart_renderer_enabled($hook)
+		{
+			if (is_admin() && !wp_doing_ajax()) {
+				return $hook;
+			}
+
+			$gateway_id = 'ppcp-gateway';
+
+			$type = get_option(
+				sprintf('woocommerce_cfgp_method_%s', $gateway_id),
+				'cfgp_payment_woo'
+			);
+
+			$countries = get_option(
+				sprintf('woocommerce_cfgp_method_%s_select', $gateway_id),
+				[]
+			);
+
+			if (
+				empty($countries)
+				|| !is_array($countries)
+				|| $type === 'cfgp_payment_woo'
+			) {
+				return $hook;
+			}
+
+			$current_country = strtolower(
+				trim((string) CFGP_U::api('country_code'))
+			);
+
+			if ($current_country === '') {
+				return $hook;
+			}
+
+			$countries = array_map(
+				static function ($country) {
+					return strtolower(trim((string) $country));
+				},
+				array_filter($countries, 'is_string')
+			);
+
+			$countries = array_filter($countries, 'strlen');
+
+			if (empty($countries)) {
+				return $hook;
+			}
+
+			$is_selected = in_array(
+				$current_country,
+				$countries,
+				true
+			);
+
+			if (
+				($type === 'cfgp_payment_disable' && $is_selected)
+				|| ($type === 'cfgp_payment_enable' && !$is_selected)
+			) {
+				return 'cfgp_paypal_cart_renderer_disabled';
+			}
+
+			return $hook;
+		}
 
         // Disable payments for specific users
         public function cfgp_woocommerce_payment_disable($gateways)
@@ -960,9 +1031,16 @@ if ($flag = CFGP_U::admin_country_flag($order->get_billing_country())) {
         public function wp_footer()
         {
 
-            $gateways = apply_filters('cf_geoplugin_woocommerce_disable_cart_buttons', [
-                'ppcp-gateway' => '.wc-proceed-to-checkout #ppc-button, #ppc-button',
-            ]);
+            $gateways = apply_filters(
+				'cf_geoplugin_woocommerce_disable_cart_buttons',
+				[
+					'ppcp-gateway' => implode(', ', [
+						'#ppc-button',
+						'#ppc-button-ppcp-gateway',
+						'#ppc-button-ppcp-gateway-v6',
+					]),
+				]
+			);
 
             $css = [];
 

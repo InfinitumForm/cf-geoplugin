@@ -3,9 +3,9 @@ Contributors: ivijanstefan, creativform
 Donate link: https://ko-fi.com/ivijanstefanstipic
 Tags: geolocation, geotargeting, geoip, woocommerce, redirect
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 9.0.8
+Stable tag: 9.0.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Commercial: https://wpgeocontroller.com/
@@ -237,6 +237,10 @@ Start with the [documentation](https://wpgeocontroller.com/documentation). If th
 
 == Changelog ==
 
+= 9.0.9 =
+* Improved API security and authorization.
+* Fixed WooCommerce payment gateway filtering
+
 = 9.0.8 =
 * Geo Controller Site Health updates.
 
@@ -290,6 +294,10 @@ Start with the [documentation](https://wpgeocontroller.com/documentation). If th
 * CSS display controls now preserve flex, grid, inline, inline-block, table, and other display modes.
 
 == Upgrade Notice ==
+
+= 9.0.9 =
+* Improved API security and authorization.
+* Fixed WooCommerce payment gateway filtering
 
 = 9.0.8 =
 * Geo Controller Site Health updates.

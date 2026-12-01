@@ -399,7 +399,20 @@ if (!class_exists('CFGP_API', false)) :
                         'fingerprint' => $renewal_request['fingerprint'],
                     ]);
                 }
-                $response = CFGP_U::api_request($request_url, $request_pharams, $this->renewal_request_headers($renewal_request));
+                $headers = $this->renewal_request_headers($renewal_request);
+                $transport = [];
+                if (
+                    strpos($request_url, 'https://api.wpgeocontroller.com/') === 0
+                    && in_array($this->host, ['localhost', '::1'], true)
+                    && defined('CFGP_DEVELOPER_AUTHORIZATION')
+                    && is_string(CFGP_DEVELOPER_AUTHORIZATION)
+                    && trim(CFGP_DEVELOPER_AUTHORIZATION) !== ''
+                ) {
+                    $headers['Accept'] = 'application/json';
+                    $headers['X-CFGP-Developer-Authorization'] = trim(CFGP_DEVELOPER_AUTHORIZATION);
+                    $transport = ['sslverify' => true, 'redirection' => 0];
+                }
+                $response = CFGP_U::api_request($request_url, $request_pharams, $headers, $transport);
                 if (!empty($renewal_request)) {
                     $this->renewal_debug('response_received', ['mode' => $this->renewal_mode()]);
                 }

@@ -1,5 +1,9 @@
 == Changelog ==
 
+= 9.0.9 =
+* Improved API security and authorization.
+* Fixed WooCommerce payment gateway filtering
+
 = 9.0.8 =
 * Geo Controller Site Health updates.
 
