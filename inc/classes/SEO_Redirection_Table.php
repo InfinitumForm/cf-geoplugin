@@ -11,9 +11,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -59,43 +59,29 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
             return;
         }
 
-        $count = [
-            'enabled'  => 0,
-            'disabled' => 0,
-        ];
-
         $filter = CFGP_U::request_string('filter', null);
-
-        $query = "SELECT COUNT(*) FROM `{$wpdb->cfgp_seo_redirection}`";
-
-        /* -- Search -- */
-        if (wp_verify_nonce(($_GET['_wpnonce'] ?? null), CFGP_NAME.'-seo-search') && ($s = CFGP_U::request_string('s', ''))) {
-            $query .= $wpdb->prepare(
-                " WHERE (
-						`{$wpdb->cfgp_seo_redirection}`.`url` LIKE %s 
-						OR `{$wpdb->cfgp_seo_redirection}`.`country` LIKE %s 
-						OR `{$wpdb->cfgp_seo_redirection}`.`region` LIKE %s 
-						OR `{$wpdb->cfgp_seo_redirection}`.`city` LIKE %s 
-						OR `{$wpdb->cfgp_seo_redirection}`.`postcode` LIKE %s 
-						OR `{$wpdb->cfgp_seo_redirection}`.`http_code` = %d
-					) ",
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                $s
-            );
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to count plugin-owned SEO redirection rows for the current admin list filter state.
-            $count['enabled']  = absint($wpdb->get_var($query . " AND `{$wpdb->cfgp_seo_redirection}`.`active` = 1"));
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to count plugin-owned SEO redirection rows for the current admin list filter state.
-            $count['disabled'] = absint($wpdb->get_var($query . " AND `{$wpdb->cfgp_seo_redirection}`.`active` = 0"));
+        $table = $wpdb->cfgp_seo_redirection;
+        $search = CFGP_U::request_string('s', '');
+        if ($search !== '' && wp_verify_nonce(CFGP_U::request_string('_wpnonce', ''), CFGP_NAME . '-seo-search')) {
+            $like = '%' . $wpdb->esc_like($search) . '%';
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Count current plugin-owned redirection rows.
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT SUM(active = 1) AS enabled, SUM(active = 0) AS disabled FROM `{$table}`
+                 WHERE url LIKE %s OR country LIKE %s OR region LIKE %s OR city LIKE %s OR postcode LIKE %s OR http_code = %d",
+                $like, $like, $like, $like, $like, $search
+            ), ARRAY_A);
         } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to count plugin-owned SEO redirection rows for the current admin list filter state.
-            $count['enabled']  = absint($wpdb->get_var($query . " WHERE `{$wpdb->cfgp_seo_redirection}`.`active` = 1"));
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to count plugin-owned SEO redirection rows for the current admin list filter state.
-            $count['disabled'] = absint($wpdb->get_var($query . " WHERE `{$wpdb->cfgp_seo_redirection}`.`active` = 0"));
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Count current plugin-owned redirection rows.
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT SUM(active = %d) AS enabled, SUM(active = %d) AS disabled FROM `{$table}`",
+                1, 0
+            ), ARRAY_A);
         }
+
+        $count = [
+            'enabled' => absint($row['enabled'] ?? 0),
+            'disabled' => absint($row['disabled'] ?? 0),
+        ];
 
         if (($count['enabled'] + $count['disabled']) > 0) :
             ?>
@@ -133,7 +119,7 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
             return;
         }
 
-        $nonce  = sanitize_text_field($_POST['_wpnonce'] ?? '');
+        $nonce  = sanitize_text_field(wp_unslash($_POST['_wpnonce'] ?? ''));
         $action = 'bulk-' . $this->_args['plural'];
 
         if (!wp_verify_nonce($nonce, $action)) {
@@ -146,7 +132,7 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
 
             case 'delete':
                 if (isset($_POST['seo_redirection']) && !empty($_POST['seo_redirection']) && is_array($_POST['seo_redirection'])) {
-                    $checkboxes = array_map('sanitize_text_field', $_POST['seo_redirection']);
+                    $checkboxes = array_map('sanitize_text_field', wp_unslash($_POST['seo_redirection']));
                     $checkboxes = array_map('absint', $checkboxes);
 
                     if ($checkboxes = array_filter($checkboxes)) {
@@ -166,7 +152,7 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
             case 'enable':
             case 'disable':
                 if (isset($_POST['seo_redirection']) && !empty($_POST['seo_redirection']) && is_array($_POST['seo_redirection'])) {
-                    $checkboxes = array_map('sanitize_text_field', $_POST['seo_redirection']);
+                    $checkboxes = array_map('sanitize_text_field', wp_unslash($_POST['seo_redirection']));
                     $checkboxes = array_map('absint', $checkboxes);
 
                     if ($checkboxes = array_filter($checkboxes)) {
@@ -176,8 +162,8 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
                         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required for bulk status updates on the plugin-owned SEO redirection table.
                         $wpdb->query(
                             $wpdb->prepare(
-                                "UPDATE `{$wpdb->cfgp_seo_redirection}` SET `active` = {$enable_disable} WHERE `{$wpdb->cfgp_seo_redirection}`.`ID` IN ({$checkboxes_prepare})",
-                                $checkboxes
+                                "UPDATE `{$wpdb->cfgp_seo_redirection}` SET `active` = %d WHERE `{$wpdb->cfgp_seo_redirection}`.`ID` IN ({$checkboxes_prepare})",
+                                array_merge([$enable_disable], $checkboxes)
                             )
                         );
                     }
@@ -187,7 +173,7 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
             case 'only_once':
             case 'always':
                 if (isset($_POST['seo_redirection']) && !empty($_POST['seo_redirection']) && is_array($_POST['seo_redirection'])) {
-                    $checkboxes = array_map('sanitize_text_field', $_POST['seo_redirection']);
+                    $checkboxes = array_map('sanitize_text_field', wp_unslash($_POST['seo_redirection']));
                     $checkboxes = array_map('absint', $checkboxes);
 
                     if ($checkboxes = array_filter($checkboxes)) {
@@ -197,8 +183,8 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
                         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required for bulk once-per-session updates on the plugin-owned SEO redirection table.
                         $wpdb->query(
                             $wpdb->prepare(
-                                "UPDATE `{$wpdb->cfgp_seo_redirection}` SET `only_once` = {$enable_disable} WHERE `{$wpdb->cfgp_seo_redirection}`.`ID` IN ({$checkboxes_prepare})",
-                                $checkboxes
+                                "UPDATE `{$wpdb->cfgp_seo_redirection}` SET `only_once` = %d WHERE `{$wpdb->cfgp_seo_redirection}`.`ID` IN ({$checkboxes_prepare})",
+                                array_merge([$enable_disable], $checkboxes)
                             )
                         );
                     }
@@ -317,7 +303,7 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
         $order_by_sql = '';
 
         /* -- Search -- */
-        if (wp_verify_nonce(($_GET['_wpnonce'] ?? null), CFGP_NAME.'-seo-search') && ($s = CFGP_U::request_string('s', ''))) {
+        if (wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'] ?? '')), CFGP_NAME.'-seo-search') && ($search = CFGP_U::request_string('s', ''))) {
             $where_sql .= $wpdb->prepare(
                 " WHERE (
 						`{$table}`.`url` LIKE %s
@@ -327,12 +313,12 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
 						OR `{$table}`.`postcode` LIKE %s
 						OR `{$table}`.`http_code` = %d
 					) ",
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                '%'.$wpdb->esc_like($s).'%',
-                $s
+                '%'.$wpdb->esc_like($search).'%',
+                '%'.$wpdb->esc_like($search).'%',
+                '%'.$wpdb->esc_like($search).'%',
+                '%'.$wpdb->esc_like($search).'%',
+                '%'.$wpdb->esc_like($search).'%',
+                $search
             );
 
             if ($filter = CFGP_U::request_string('filter', null)) {
@@ -575,7 +561,6 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
                     return false;
                 }
 
-                //	error_log(sprintf(__('The database table "%s" not exists! You can try to reactivate the Geo Controller to correct this error.', 'cf-geoplugin'), $wpdb->cfgp_seo_redirection));
 
                 $cache = false;
             } else {
@@ -607,7 +592,7 @@ if (!class_exists('CFGP_SEO_Table', false)) : class CFGP_SEO_Table extends WP_Li
             // Install table
             $charset_collate = $wpdb->get_charset_collate();
             dbDelta("
-				CREATE TABLE IF NOT EXISTS {$wpdb->cfgp_seo_redirection} (
+				CREATE TABLE {$wpdb->cfgp_seo_redirection} (
 					ID int(11) NOT NULL AUTO_INCREMENT,
 					`only_once` tinyint(1) NOT NULL DEFAULT 0,
 					`country` varchar(100) DEFAULT NULL,

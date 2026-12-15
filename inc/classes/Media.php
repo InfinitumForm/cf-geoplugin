@@ -12,17 +12,13 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
     exit;
-}
-
-if (!class_exists('WP_List_Table', false)) {
-    require_once ABSPATH. '/wp-admin/includes/class-wp-list-table.php';
 }
 
 if (!class_exists('CFGP_Media', false)) : class CFGP_Media extends CFGP_Global

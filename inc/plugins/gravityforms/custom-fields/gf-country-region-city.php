@@ -1,5 +1,5 @@
 <?php if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!class_exists('CFGP__Plugin__gravityforms__GF_Country_Region_City', false)):
@@ -299,7 +299,7 @@ if (!class_exists('CFGP__Plugin__gravityforms__GF_Country_Region_City', false)):
 
             ob_start();
 
-            if ((sanitize_text_field($_GET['gf_page'] ?? '') === 'preview') || is_admin() || $is_form_editor) :
+            if ((sanitize_text_field(wp_unslash($_GET['gf_page'] ?? '')) === 'preview') || is_admin() || $is_form_editor) :
                 ?><style>
 	.cfgp_gfield_group > table.gfield_list.gfield_list_container,
 	.cfgp_gfield_group > table.gfield_list > thead th,

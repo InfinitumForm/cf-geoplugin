@@ -1,46 +1,46 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-$recovery_link    = '';
-$recovery_message = '';
-$recovery_action  = '';
-$recovery_notice  = 'notice-info';
+$cfgp_recovery_link    = '';
+$cfgp_recovery_message = '';
+$cfgp_recovery_action  = '';
+$cfgp_recovery_notice  = 'notice-info';
 
 if (isset($_POST['cfgp_recovery_action'])) {
-    $recovery_action = sanitize_key(wp_unslash($_POST['cfgp_recovery_action']));
+    $cfgp_recovery_action = sanitize_key(wp_unslash($_POST['cfgp_recovery_action']));
 }
 
 if (
     isset($_SERVER['REQUEST_METHOD'])
     && $_SERVER['REQUEST_METHOD'] === 'POST'
     && current_user_can('manage_options')
-    && in_array($recovery_action, ['generate', 'revoke'], true)
+    && in_array($cfgp_recovery_action, ['generate', 'revoke'], true)
     && wp_verify_nonce(
-        sanitize_text_field($_POST['cfgp_recovery_nonce'] ?? ''),
+        sanitize_text_field(wp_unslash($_POST['cfgp_recovery_nonce'] ?? '')),
         CFGP_NAME . '-defender-recovery'
     )
 ) {
-    if ($recovery_action === 'generate') {
-        $recovery_link = CFGP_Defender::generate_recovery_link(get_current_user_id());
-        $recovery_message = $recovery_link
+    if ($cfgp_recovery_action === 'generate') {
+        $cfgp_recovery_link = CFGP_Defender::generate_recovery_link(get_current_user_id());
+        $cfgp_recovery_message = $cfgp_recovery_link
             ? __('Recovery link generated successfully. Copy and store it now. It will not be shown again.', 'cf-geoplugin')
             : __('Unable to generate a recovery link. Please try again.', 'cf-geoplugin');
-        $recovery_notice = $recovery_link ? 'notice-success' : 'notice-error';
-    } elseif ($recovery_action === 'revoke') {
+        $cfgp_recovery_notice = $cfgp_recovery_link ? 'notice-success' : 'notice-error';
+    } elseif ($cfgp_recovery_action === 'revoke') {
         CFGP_Defender::revoke_recovery_link();
-        $recovery_message = __('Recovery link revoked.', 'cf-geoplugin');
-        $recovery_notice = 'notice-success';
+        $cfgp_recovery_message = __('Recovery link revoked.', 'cf-geoplugin');
+        $cfgp_recovery_notice = 'notice-success';
     }
 }
 
-$recovery_is_active = CFGP_Defender::has_active_recovery_link();
+$cfgp_recovery_is_active = CFGP_Defender::has_active_recovery_link();
 
 if (
     CFGP_U::request_bool('preview')
@@ -52,13 +52,13 @@ if (
 }
 
 if (
-    empty($recovery_action)
+    empty($cfgp_recovery_action)
     &&
     CFGP_U::request_bool('save_defender')
     && isset($_SERVER['REQUEST_METHOD'])
     && $_SERVER['REQUEST_METHOD'] === 'POST'
     && current_user_can('manage_options')
-    && wp_verify_nonce(sanitize_text_field($_REQUEST['nonce'] ?? ''), CFGP_NAME.'-save-defender') !== false
+    && wp_verify_nonce(sanitize_text_field(wp_unslash($_REQUEST['nonce'] ?? '')), CFGP_NAME.'-save-defender') !== false
 ) {
     if (!isset($_POST['block_country'])) {
         CFGP_Options::set('block_country', '');
@@ -80,7 +80,7 @@ if (
         CFGP_Options::set('ip_whitelist', '');
     }
 
-    $updates = [];
+    $cfgp_updates = [];
 
     /*
      * Let's read POST, sanitize and save inside database
@@ -98,10 +98,10 @@ if (
             continue;
         }
 
-        $updates[] = CFGP_Options::set($key, $value);
+        $cfgp_updates[] = CFGP_Options::set($key, $value);
     }
 
-    if (in_array('false', $updates, true) !== false || count($updates) == 0) {
+    if (in_array('false', $cfgp_updates, true) !== false || count($cfgp_updates) == 0) {
         printf(
             '<div class="notice notice-error"><p>%s</p></div>',
             esc_html__('There is an error. Settings not saved.', 'cf-geoplugin')
@@ -114,26 +114,26 @@ if (
     }
 }
 
-$block_country = CFGP_Options::get('block_country');
+$cfgp_block_country = CFGP_Options::get('block_country');
 
-if (!empty($block_country) && !is_array($block_country) && preg_match('/\]|\[/', $block_country)) {
-    $block_country = explode(']|[', $block_country);
+if (!empty($cfgp_block_country) && !is_array($cfgp_block_country) && preg_match('/\]|\[/', $cfgp_block_country)) {
+    $cfgp_block_country = explode(']|[', $cfgp_block_country);
 }
 
-$block_region = CFGP_Options::get('block_region');
+$cfgp_block_region = CFGP_Options::get('block_region');
 
-if (!empty($block_region) && !is_array($block_region) && preg_match('/\]|\[/', $block_region)) {
-    $block_region = explode(']|[', $block_region);
+if (!empty($cfgp_block_region) && !is_array($cfgp_block_region) && preg_match('/\]|\[/', $cfgp_block_region)) {
+    $cfgp_block_region = explode(']|[', $cfgp_block_region);
 }
 
-$block_city = CFGP_Options::get('block_city');
+$cfgp_block_city = CFGP_Options::get('block_city');
 
-if (!empty($block_city) && !is_array($block_city) && preg_match('/\]|\[/', $block_city)) {
-    $block_city = explode(']|[', $block_city);
+if (!empty($cfgp_block_city) && !is_array($cfgp_block_city) && preg_match('/\]|\[/', $cfgp_block_city)) {
+    $cfgp_block_city = explode(']|[', $cfgp_block_city);
 }
 
 ?>
-<div class="wrap cfgp-wrap" id="<?php echo esc_attr(sanitize_text_field($_GET['page'] ?? null)); ?>">
+<div class="wrap cfgp-wrap" id="<?php echo esc_attr(sanitize_text_field(wp_unslash($_GET['page'] ?? null))); ?>">
 	<h1 class="wp-heading-inline"><i class="cfa cfa-lock"></i> <?php esc_html_e('Anti Spam Protection & Site Restriction', 'cf-geoplugin'); ?></h1>
     <hr class="wp-header-end">
     <div id="post">
@@ -178,7 +178,7 @@ if (!empty($block_city) && !is_array($block_city) && preg_match('/\]|\[/', $bloc
                                                         'name' => 'block_country',
                                                         'id'   => 'block_country',
                                                     ],
-                                                    $block_country,
+                                                    $cfgp_block_country,
                                                     true
                                                 );
 											?>
@@ -192,9 +192,9 @@ if (!empty($block_city) && !is_array($block_city) && preg_match('/\]|\[/', $bloc
 													[
 														'name'         => 'block_region',
 														'id'           => 'block_region',
-														'country_code' => $block_country,
+														'country_code' => $cfgp_block_country,
 													],
-													$block_region,
+													$cfgp_block_region,
 													true
 												);
 											?>
@@ -208,9 +208,9 @@ if (!empty($block_city) && !is_array($block_city) && preg_match('/\]|\[/', $bloc
 													[
 														'name'         => 'block_city',
 														'id'           => 'block_city',
-														'country_code' => $block_country,
+														'country_code' => $cfgp_block_country,
 													],
-													$block_city,
+													$cfgp_block_city,
 													true
 												);
 											?>
@@ -276,18 +276,18 @@ if (!empty($block_city) && !is_array($block_city) && preg_match('/\]|\[/', $bloc
                                 <hr>
                                 <h2><?php esc_html_e('Recovery Login', 'cf-geoplugin'); ?></h2>
                                 <p><?php esc_html_e('Generate a one-time link that can open only the WordPress login page for 15 minutes after it is used. The token is shown only once and is never stored in plain text.', 'cf-geoplugin'); ?></p>
-                                <p><strong><?php esc_html_e('Recovery link status:', 'cf-geoplugin'); ?></strong> <?php echo esc_html($recovery_is_active ? __('Active', 'cf-geoplugin') : __('Not generated', 'cf-geoplugin')); ?></p>
+                                <p><strong><?php esc_html_e('Recovery link status:', 'cf-geoplugin'); ?></strong> <?php echo esc_html($cfgp_recovery_is_active ? __('Active', 'cf-geoplugin') : __('Not generated', 'cf-geoplugin')); ?></p>
                                 <p>
                                     <button type="submit" class="button" name="cfgp_recovery_action" value="generate"><?php esc_html_e('Generate Recovery Link', 'cf-geoplugin'); ?></button>
                                     <button type="submit" class="button" name="cfgp_recovery_action" value="revoke" onclick="return window.confirm('<?php echo esc_attr__('Revoke the current recovery link?', 'cf-geoplugin'); ?>');"><?php esc_html_e('Revoke Recovery Link', 'cf-geoplugin'); ?></button>
                                 </p>
-                                <?php if (!empty($recovery_message)) : ?>
-                                    <div class="notice <?php echo esc_attr($recovery_notice); ?> inline"><p><?php echo esc_html($recovery_message); ?></p></div>
+                                <?php if (!empty($cfgp_recovery_message)) : ?>
+                                    <div class="notice <?php echo esc_attr($cfgp_recovery_notice); ?> inline"><p><?php echo esc_html($cfgp_recovery_message); ?></p></div>
                                 <?php endif; ?>
-                                <?php if (!empty($recovery_link)) : ?>
+                                <?php if (!empty($cfgp_recovery_link)) : ?>
                                     <p><label for="cfgp-recovery-link"><strong><?php esc_html_e('Save this link in a secure place. It cannot be shown again.', 'cf-geoplugin'); ?></strong></label></p>
                                     <p>
-                                        <input type="text" id="cfgp-recovery-link" class="large-text code" readonly value="<?php echo esc_attr($recovery_link); ?>">
+                                        <input type="text" id="cfgp-recovery-link" class="large-text code" readonly value="<?php echo esc_attr($cfgp_recovery_link); ?>">
                                         <button type="button" class="button" id="cfgp-copy-recovery-link"><?php esc_html_e('Copy Recovery Link', 'cf-geoplugin'); ?></button>
                                     </p>
                                     <script>
@@ -331,16 +331,16 @@ if (!empty($block_city) && !is_array($block_city) && preg_match('/\]|\[/', $bloc
                                 <div class="cfgp-form-group">
                                     <?php
                                          $settings = [ 'textarea_name' => 'block_country_messages', 'editor_height' => 450, 'textarea_rows' => 30 ];
-$block_country_messages                            = html_entity_decode(trim(CFGP_Options::get('block_country_messages', '') ?? ''));
+$cfgp_block_country_messages                            = html_entity_decode(trim(CFGP_Options::get('block_country_messages', '') ?? ''));
 
-if (empty($block_country_messages)) {
-    $messages = '<h1>Error</h1>
+if (empty($cfgp_block_country_messages)) {
+    $cfgp_messages = '<h1>Error</h1>
 <h3>404 - Page not found</h3>
 <p>We could not find the above page on our servers.</p>
 <p>NOTE: This option is not saved!</p>';
-    wp_editor($messages, 'block_country_messages', $settings);
+    wp_editor($cfgp_messages, 'block_country_messages', $settings);
 } else {
-    wp_editor($block_country_messages, 'block_country_messages', $settings);
+    wp_editor($cfgp_block_country_messages, 'block_country_messages', $settings);
 }
 ?>
                                 </div>

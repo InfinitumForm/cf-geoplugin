@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 do_action('cfgp/page/license/save');
 
 ?>
-<div class="wrap cfgp-wrap" id="<?php echo esc_attr(sanitize_text_field($_GET['page'] ?? null)); ?>">
+<div class="wrap cfgp-wrap" id="<?php echo esc_attr(sanitize_text_field(wp_unslash($_GET['page'] ?? null))); ?>">
 	<h1 class="wp-heading-inline"><i class="cfa cfa-trophy"></i> <?php
         if (CFGP_U::api('available_lookup') == 'lifetime') {
             esc_html_e('Congratulations, you have a lifetime lookup!', 'cf-geoplugin');
@@ -24,14 +24,15 @@ do_action('cfgp/page/license/save');
                 esc_html(CFGP_License::expire_date())
             );
         } else {
-            esc_html_e('Select the desired license and activate the plugin', 'cf-geoplugin');
+            esc_html_e('Select your GeoAPI subscription and enter its activation details', 'cf-geoplugin');
         }
 ?></h1>
     <hr class="wp-header-end">
     <?php if (CFGP_License::requires_renewal()) : ?>
         <div class="notice notice-warning is-dismissible">
             <p>
-                <?php printf(esc_html__('Your license is no longer providing unlimited lookups. Geo Controller is currently using the standard daily limit of %d lookups. Your existing activation has been preserved; renew your existing license to restore unlimited lookups and licensed features.', 'cf-geoplugin'), absint(CFGP_LIMIT)); ?>
+                <?php /* translators: %d: number of geolocation lookups available per day. */
+                printf(esc_html__('Your license is no longer providing unlimited lookups. Geo Controller is currently using the standard daily limit of %d lookups. Your existing activation has been preserved; renew your existing license to restore unlimited API lookups.', 'cf-geoplugin'), absint(CFGP_LIMIT)); ?>
                 <?php if (CFGP_License::get('url')) : ?>
                     <a class="button button-primary" href="<?php echo esc_url(CFGP_License::get('url')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Renew License', 'cf-geoplugin'); ?></a>
                 <?php endif; ?>

@@ -14,9 +14,9 @@
  *
  * @version       	3.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -42,7 +42,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 
         if (!$ID) {
             $ID = ('cfgp_' . self::generate_token(55) . '_' . self::generate_token(4));
-            add_option(CFGP_NAME . '-ID', $ID, false);
+            add_option(CFGP_NAME . '-ID', $ID, '', false);
         }
 
         return CFGP_Cache::set('ID', $ID);
@@ -59,6 +59,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
             return $KEY;
         }
 
+        // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Keep the legacy public locator byte-for-byte compatible with cached pages and existing integrations.
         return CFGP_Cache::set('REST_KEY', self::hash(str_rot13(substr(CFGP_U::ID(), 6, 21)), 'sha256'));
     }
 
@@ -67,6 +68,66 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      * @return        string
      * @author        Ivijan-Stefan Stipic
      */
+    public static function public_geolocation()
+    {
+        $fields = ['ip', 'ip_version', 'continent', 'continent_code', 'country', 'country_code',
+            'country_code_3', 'country_code_numeric', 'region', 'region_code', 'district', 'city', 'postcode',
+            'latitude', 'longitude', 'timezone', 'timezone_offset', 'timezone_abbreviation',
+            'currency', 'currency_symbol', 'currency_converter', 'base_convert', 'base_convert_symbol',
+            'calling_code', 'is_eu', 'is_vat', 'vat_rate', 'is_mobile', 'browser', 'browser_version',
+            'platform', 'timestamp', 'timestamp_readable', 'current_date', 'current_time', 'gps', 'is_proxy', 'is_spam', 'is_tor'];
+        return array_intersect_key((array)self::api(false, CFGP_Defaults::API_RETURN), array_flip($fields));
+    }
+
+    public static function public_cache_entry($id, $kind)
+    {
+        if (!is_string($id) || !preg_match($kind === 'banner' ? '/^[a-f0-9]{64}$/D' : '/^[a-f0-9]{128}$/D', $id)) {
+            return false;
+        }
+        $entry = CFGP_DB_Cache::get_geolocation('cfgp-' . $id);
+        if (!is_array($entry) || ($entry['hash'] ?? '') !== $id
+            || !is_string($entry['key'] ?? null) || !hash_equals(self::CACHE_KEY(), $entry['key'])) {
+            return false;
+        }
+        if ($kind === 'shortcode') {
+            if (!is_string($entry['shortcode'] ?? null)
+                || !preg_match('/^(?:cf_?geo(?:_[a-z0-9_]+)?|geo|country_flag|gps|in_eu|not_in_eu|is_[a-z0-9_]+)$/D', $entry['shortcode'])) {
+                return false;
+            }
+            $post_id = (int)($entry['post_id'] ?? 0);
+        } else {
+            $post_id = (int)($entry['id'] ?? 0);
+        }
+        if ($post_id) {
+            $post = get_post($post_id);
+            if (!$post || $post->post_status !== 'publish' || $post->post_password !== ''
+                || ($kind === 'banner' && $post->post_type !== 'cf-geoplugin-banner')) {
+                return false;
+            }
+        }
+
+        return $entry;
+    }
+
+    public static function render_public_shortcodes($content)
+    {
+        $limit = static function ($result, $tag) {
+            global $shortcode_tags;
+            $callback = $shortcode_tags[$tag] ?? null;
+            if (!is_array($callback) || (!($callback[0] instanceof CFGP_Shortcodes)
+                && !($callback[0] instanceof CFGP_Shortcodes_Automat))) {
+                return '';
+            }
+            return $result;
+        };
+        add_filter('pre_do_shortcode_tag', $limit, 10, 2);
+        try {
+            return do_shortcode($content);
+        } finally {
+            remove_filter('pre_do_shortcode_tag', $limit, 10);
+        }
+    }
+
     public static function CACHE_KEY()
     {
         if ($KEY = CFGP_Cache::get('CACHE_SERVER_KEY')) {
@@ -146,6 +207,46 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      *
      * @since    4.0.4
      */
+    private static function remote_request($url, $params, $method)
+    {
+        $url = esc_url_raw($url);
+        $params['user-agent'] = 'Geo-Controller/' . CFGP_VERSION;
+        $proxy = new WP_HTTP_Proxy();
+        $host = CFGP_Options::get('proxy_ip', '');
+        $port = (int)CFGP_Options::get('proxy_port', 0);
+        if ($proxy->is_enabled() || !CFGP_Options::get('proxy', 0) || !extension_loaded('curl')
+            || wp_parse_url($url, PHP_URL_SCHEME) !== 'https'
+            || !is_string($host) || !preg_match('/^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])$/iD', $host)
+            || $port < 1 || $port > 65535) {
+            return wp_remote_request($url, array_merge($params, ['method' => $method]));
+        }
+
+        $configure = static function ($handle, $args, $request_url) use ($url, $host, $port) {
+            if ($request_url !== $url) {
+                return;
+            }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Configure the WordPress HTTP API transport handle for this request. The API has no per-request proxy setting.
+            curl_setopt($handle, CURLOPT_PROXY, $host);
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Configure the WordPress HTTP API transport handle for this request. The API has no per-request proxy setting.
+            curl_setopt($handle, CURLOPT_PROXYPORT, $port);
+            $username = CFGP_Options::get('proxy_username', '');
+            if ($username !== '') {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Configure the WordPress HTTP API transport handle for this request. The API has no per-request proxy setting.
+                curl_setopt($handle, CURLOPT_PROXYUSERNAME, (string)$username);
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Configure the WordPress HTTP API transport handle for this request. The API has no per-request proxy setting.
+                curl_setopt($handle, CURLOPT_PROXYPASSWORD, (string)CFGP_Options::get('proxy_password', ''));
+            }
+        };
+        add_action('http_api_curl', $configure, 10, 3);
+        try {
+            // A redirected request must never inherit plugin-specific proxy settings.
+            $params['redirection'] = 0;
+            return wp_remote_request($url, array_merge($params, ['method' => $method]));
+        } finally {
+            remove_action('http_api_curl', $configure, 10);
+        }
+    }
+
     public static function curl_get($url, $headers = [], $new_params = [], $json = false, $raw_response = false)
     {
         $cache_data = [$url, $headers, $new_params, $json];
@@ -162,28 +263,13 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 
         $headers = empty($headers) ? ['Accept: application/json'] : $headers;
 
-        if (CFGP_Options::get('proxy', 0) == 1) {
-            $proxy_settings = [
-                'WP_PROXY_HOST'     => 'proxy_ip',
-                'WP_PROXY_PORT'     => 'proxy_port',
-                'WP_PROXY_USERNAME' => 'proxy_username',
-                'WP_PROXY_PASSWORD' => 'proxy_password',
-            ];
-
-            foreach ($proxy_settings as $constant => $option_name) {
-                if (!defined($constant) && $value = CFGP_Options::get($option_name, false)) {
-                    define($constant, $value);
-                }
-            }
-        }
-
         $default_params = [
             'timeout' => CFGP_Options::get('timeout', 5),
             'headers' => $headers,
         ];
         $params = wp_parse_args($new_params, $default_params);
 
-        $request = wp_remote_get(esc_url_raw($url), $params);
+        $request = self::remote_request($url, $params, 'GET');
 
         if (is_wp_error($request)) {
             return CFGP_Cache::set($cache_name, false);
@@ -221,21 +307,6 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
             return $cache;
         }
 
-        if (CFGP_Options::get('proxy', 0) == 1) {
-            $proxy_settings = [
-                'WP_PROXY_HOST'     => 'proxy_ip',
-                'WP_PROXY_PORT'     => 'proxy_port',
-                'WP_PROXY_USERNAME' => 'proxy_username',
-                'WP_PROXY_PASSWORD' => 'proxy_password',
-            ];
-
-            foreach ($proxy_settings as $constant => $option_name) {
-                if (!defined($constant) && $value = CFGP_Options::get($option_name, false)) {
-                    define($constant, $value);
-                }
-            }
-        }
-
         $default_params = [
             'method'  => 'POST',
             'timeout' => CFGP_Options::get('timeout', 5),
@@ -244,7 +315,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
         ];
         $params = wp_parse_args($new_params, $default_params);
 
-        $request = wp_remote_post(esc_url_raw($url), $params);
+        $request = self::remote_request($url, $params, 'POST');
 
         if (is_wp_error($request)) {
             return CFGP_Cache::set($cache_name, false);
@@ -270,25 +341,82 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
     }
 
     /**
+     * GeoAPI powers routine lookups unless an administrator disables them.
+     */
+    public static function service_connected()
+    {
+        if (defined('WP_SANDBOX_SCRAPING') && WP_SANDBOX_SCRAPING) {
+            return false;
+        }
+
+        $multisite = is_multisite();
+        $choice = $multisite && CFGP_NETWORK_ADMIN ? get_site_option('cfgp_geoapi_connected', null)
+            : get_option('cfgp_geoapi_connected', null);
+        if ($choice === 'enabled' || $choice === 'disabled') {
+            return $choice === 'enabled';
+        }
+
+        // The old boolean disconnect was stored as an empty string. A later build
+        // wrote '0' both on activation and on disconnect, so it is ambiguous.
+        if (in_array($choice, ['', false], true)) {
+            return false;
+        }
+
+        if ($multisite && !CFGP_NETWORK_ADMIN) {
+            return get_site_option('cfgp_geoapi_connected', null) !== 'disabled';
+        }
+
+        return true;
+    }
+
+    /**
+     * Get the configured site's host in the format used by the v3 license API.
+     */
+    public static function api_site_host()
+    {
+        $url  = wp_parse_url(home_url());
+        $host = strtolower((string)($url['host'] ?? ''));
+        $ip   = trim($host, '[]');
+
+        if (
+            $ip === '::1' || strpos($ip, '127.') === 0 && filter_var($ip, FILTER_VALIDATE_IP)
+            || preg_match('/(?:^localhost$|\.(?:localhost|test|local)$)/D', $host)
+        ) {
+            return 'localhost';
+        }
+
+        $host = preg_replace('/w{3}\./i', '', $host);
+        return $host !== '' && isset($url['port']) ? $host . ':' . (int)$url['port'] : $host;
+    }
+
+    /**
      * Send a request to the Geo Controller remote API.
      *
-     * GET remains the default for backward compatibility. POST sends the same
-     * scalar parameters in an application/x-www-form-urlencoded request body.
+     * Geolocation defaults to POST. Read-only ancillary endpoints retain GET.
+     * License management and requests with secret fields always use POST.
      */
-    public static function api_request($url, $data = [], $headers = [], $new_params = [], $json = false, $raw_response = false)
+    public static function api_request($url, $data = [], $headers = [], $new_params = [], $json = false, $raw_response = false, $geolocation = false)
     {
         $url = esc_url_raw($url);
 
+        if (wp_parse_url($url, PHP_URL_USER) !== null || wp_parse_url($url, PHP_URL_PASS) !== null) {
+            return false;
+        }
         if (strtolower((string)wp_parse_url($url, PHP_URL_SCHEME)) !== 'https') {
             return false;
         }
 
-        $method = defined('CFGP_API_REQUEST_METHOD')
-            ? strtoupper(trim((string)CFGP_API_REQUEST_METHOD))
-            : 'GET';
-        $method = in_array($method, ['GET', 'POST'], true) ? $method : 'GET';
+        $path = rtrim((string)wp_parse_url($url, PHP_URL_PATH), '/');
+        if (!self::service_connected() && basename($path) !== 'authentication') {
+            return false;
+        }
+        $method = self::api_request_method($geolocation ? '/v3' : $path, $data);
+        $new_params['redirection']        = 0;
+        $new_params['sslverify']          = true;
+        $new_params['reject_unsafe_urls'] = true;
 
         if ($method === 'POST') {
+            $new_params['method'] = 'POST';
             $post_headers = [
                 'Accept'       => 'application/json',
                 'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8',
@@ -306,11 +434,6 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
                 }
             }
 
-            // Do not allow a redirect to forward credentials or rewrite POST as GET.
-            $new_params['redirection']        = 0;
-            $new_params['sslverify']          = true;
-            $new_params['reject_unsafe_urls'] = true;
-
             return self::curl_post($url, $data, $post_headers, $new_params, $json, $raw_response);
         }
 
@@ -318,12 +441,40 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
             $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query(
                 $data,
                 '',
-                (ini_get('arg_separator.output') ?? '&amp;'),
+                '&',
                 PHP_QUERY_RFC3986
             );
         }
 
+        $new_params['method'] = 'GET';
         return self::curl_get($url, $headers, $new_params, $json, $raw_response);
+    }
+
+    public static function api_request_method($path, $data = [])
+    {
+        $route = basename(rtrim($path, '/'));
+        if (in_array($route, ['authentication', 'installations'], true)) {
+            return 'POST';
+        }
+        $public_fields = ['ip', 'server_ip', 'timestamp', 'referer', 'email', 'base_convert', 'dns', 'version', 'wp_version', 'spam_check', 'reverse'];
+        foreach ((array)$data as $name => $value) {
+            if ($value === null || $value === '' || $value === false) {
+                continue;
+            }
+            if (($route === 'v3' && !in_array($name, $public_fields, true))
+                || preg_match('/license|secret|token|pass|credential|authorization|api[_-]?key/i', (string)$name)) {
+                return 'POST';
+            }
+        }
+
+        $method = defined('CFGP_API_REQUEST_METHOD') && !defined('CFGP_API_DEFAULT_REQUEST_METHOD')
+            ? strtoupper(trim((string)CFGP_API_REQUEST_METHOD))
+            : '';
+        if (in_array($method, ['GET', 'POST'], true)) {
+            return $method;
+        }
+
+        return $route === 'v3' ? 'POST' : 'GET';
     }
 
     /*
@@ -374,43 +525,10 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      */
     public static function generate_token(int $length = 16)
     {
-        if (function_exists('openssl_random_pseudo_bytes') || function_exists('random_bytes')) {
-            if (version_compare(PHP_VERSION, '7.0.0', '>=')) {
-                return substr(
-                    str_rot13(
-                        bin2hex(
-                            random_bytes(
-                                ceil($length * 2)
-                            )
-                        )
-                    ),
-                    0,
-                    $length
-                );
-            } else {
-                return substr(
-                    str_rot13(
-                        bin2hex(
-                            openssl_random_pseudo_bytes(
-                                ceil($length * 2)
-                            )
-                        )
-                    ),
-                    0,
-                    $length
-                );
-            }
-        } else {
-            return substr(
-                str_replace(
-                    ['.', ' ', '_'],
-                    mt_rand(1000, 9999),
-                    uniqid('t' . microtime())
-                ),
-                0,
-                $length
-            );
+        if ($length < 1) {
+            return '';
         }
+        return substr(bin2hex(random_bytes((int)ceil($length / 2))), 0, $length);
     }
 
     /*
@@ -502,26 +620,21 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      * Set defender cookie
      * @verson    1.0.0
      */
-    public static function set_defender_cookie()
+    private static function defender_cookie_token($expires)
     {
-        $token       = self::KEY();
-        $cookie_name = 'cfgp__' . str_rot13(substr($token, 6, 8));
-        $time        = (int)apply_filters('cfgp_set_defender_cookie_timeout', HOUR_IN_SECONDS);
-
-        return self::set_defender_cookie_value($cookie_name, $token, CFGP_TIME + $time);
+        return hash_hmac('sha256', 'cfgp-defender-bypass|' . get_current_blog_id() . '|' . self::ID() . '|' . $expires, wp_salt('auth'));
     }
 
-    /*
-     * Delete defender cookie
-     * @verson    1.0.0
-     */
+    public static function set_defender_cookie()
+    {
+        $time = (int)apply_filters('cfgp_set_defender_cookie_timeout', HOUR_IN_SECONDS);
+        $expires = time() + $time;
+        return self::set_defender_cookie_value('cfgp_defender_bypass', $expires . '.' . self::defender_cookie_token($expires), $expires);
+    }
+
     public static function delete_defender_cookie()
     {
-        $token       = self::KEY();
-        $cookie_name = 'cfgp__' . str_rot13(substr($token, 6, 8));
-        $time        = CFGP_TIME - ((int)apply_filters('cfgp_set_defender_cookie_timeout', HOUR_IN_SECONDS) * 2);
-
-        return self::set_defender_cookie_value($cookie_name, $token, $time);
+        return self::set_defender_cookie_value('cfgp_defender_bypass', '', CFGP_TIME - HOUR_IN_SECONDS);
     }
 
     /**
@@ -563,17 +676,11 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      */
     public static function check_defender_cookie()
     {
-        if ($check_defender_cookie = CFGP_Cache::get('check_defender_cookie')) {
-            return $check_defender_cookie;
-        }
-
-        $token       = self::KEY();
-        $cookie_name = 'cfgp__' . str_rot13(substr($token, 6, 8));
-
-        return CFGP_Cache::set(
-            'check_defender_cookie',
-            (isset($_COOKIE[$cookie_name]) && sanitize_text_field($_COOKIE[$cookie_name]) === $token)
-        );
+        $cookie = $_COOKIE['cfgp_defender_bypass'] ?? '';
+        return is_string($cookie)
+            && preg_match('/^([0-9]{1,12})\.([a-f0-9]{64})$/D', wp_unslash($cookie), $parts)
+            && (int)$parts[1] > time()
+            && hash_equals(self::defender_cookie_token($parts[1]), $parts[2]);
     }
 
     /*
@@ -758,7 +865,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
          * appear, these parameters will be removed from the new URL.
          */
         if (strpos($location, '=*') !== false) {
-            parse_str(parse_url($location, PHP_URL_QUERY), $location_parts);
+            parse_str((string)wp_parse_url($location, PHP_URL_QUERY), $location_parts);
 
             $location_parts = apply_filters('cfgp/redirect/location_parts', $location_parts, $location, $status);
 
@@ -985,18 +1092,12 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 			return true;
 		}
 
-		// Allow integrators to override/extend targets (order matters: fastest first).
-		$targets = apply_filters('cfgp_connectivity_targets', [
-			// Pure IP (no DNS) - quick TCP handshake probes
-			['host' => '1.1.1.1', 'port' => 443, 'type' => 'tcp'], // Cloudflare
-			['host' => '8.8.8.8', 'port' => 443, 'type' => 'tcp'], // Google
-			['host' => '9.9.9.9', 'port' => 443, 'type' => 'tcp'], // Quad9
-			['host' => '1.0.0.1', 'port' => 443, 'type' => 'tcp'], // Cloudflare secondary
+		if (!self::service_connected()) {
+			return false;
+		}
 
-			// WordPress HTTP API fallbacks (respect WP proxy/settings/guidelines)
-			['url'  => 'https://clients3.google.com/generate_204',        'type' => 'wp-http'], // returns 204
-			['url'  => 'https://www.cloudflare.com/cdn-cgi/trace',        'type' => 'wp-http'], // lightweight 200
-			['url'  => 'https://www.wordpress.org/',                      'type' => 'wp-http'], // stable 200
+		$targets = apply_filters('cfgp_connectivity_targets', [
+			['url' => CFGP_Defaults::API['ssl_main'], 'type' => 'wp-http'],
 		]);
 
 		$tcp_timeout  = 0.3; // 300ms per TCP attempt
@@ -1016,6 +1117,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 					STREAM_CLIENT_CONNECT
 				);
 				if ($conn) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close a TCP diagnostic socket. WP_Filesystem cannot close network sockets.
 					fclose($conn);
 					$connected = true;
 					break;
@@ -1026,8 +1128,10 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 			if (($t['type'] ?? '') === 'tcp' && function_exists('fsockopen')) {
 				$errno = 0;
 				$errstr = '';
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fsockopen -- Fallback for developer-configured TCP probes. The WordPress HTTP API cannot test arbitrary TCP services.
 				$conn = @fsockopen($t['host'], (int) $t['port'], $errno, $errstr, $tcp_timeout);
 				if ($conn) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close a TCP diagnostic socket. WP_Filesystem cannot close network sockets.
 					fclose($conn);
 					$connected = true;
 					break;
@@ -1370,7 +1474,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      */
     public static function request_bool($name)
     {
-        return (isset($_REQUEST[$name]) && sanitize_text_field($_REQUEST[$name]) == 'true');
+        return (isset($_REQUEST[$name]) && sanitize_text_field(wp_unslash($_REQUEST[$name])) === 'true');
     }
 
     /*
@@ -1499,7 +1603,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
     // Get page ID by GET[post] in edit mode
     protected static function get_page_ID__private__GET_post()
     {
-        return ((isset($_GET['action']) && sanitize_text_field($_GET['action']) == 'edit') && (isset($_GET['post']) && is_numeric($_GET['post'])) ? absint($_GET['post']) : false);
+        return ((isset($_GET['action']) && sanitize_key(wp_unslash($_GET['action'])) === 'edit') && (isset($_GET['post']) && is_numeric($_GET['post'])) ? absint($_GET['post']) : false);
     }
 
     // Get page ID by GET[page_id]
@@ -1860,7 +1964,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
         }
 
         if (empty($post_type) && isset($_REQUEST['post_type']) && !empty($_REQUEST['post_type'])) {
-            $post_type = sanitize_key($_REQUEST['post_type']);
+            $post_type = sanitize_key(wp_unslash($_REQUEST['post_type']));
         }
 
         if (empty($post_type) && in_array($pagenow, ['edit.php', 'post-new.php'], true)) {
@@ -1971,13 +2075,13 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
     public function date($format = 'D, F d Y g:i A', $timestamp = null)
     {
         if (empty($timestamp)) {
-            $timestamp = date('r');
+            $timestamp = gmdate('r');
         }
 
         $timezone = self::api('timezone');
 
         if (is_numeric($timestamp) && strlen((string)$timestamp) >= 10) {
-            $timestamp = date('r', (int)$timestamp);
+            $timestamp = gmdate('r', (int)$timestamp);
         }
 
         $date = new DateTimeImmutable(

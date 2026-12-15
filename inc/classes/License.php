@@ -11,9 +11,9 @@
  *
  * @version       2.0.1
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -68,7 +68,8 @@ if (!class_exists('CFGP_License')) :
             $response = CFGP_DB_Cache::get('cfgp-get-product-data');
 
             if (!$response) {
-                if ($return = CFGP_U::curl_get(CFGP_STORE . '/wp-admin/admin-ajax.php?action=cfgp_get_product_data', '', [], false)) {
+                if (is_admin() && current_user_can('manage_options') && isset($_GET['page']) && CFGP_U::request_string('page') === 'cf-geoplugin-activate'
+                    && ($return = CFGP_U::curl_get(CFGP_STORE . '/wp-admin/admin-ajax.php?action=cfgp_get_product_data', '', [], false))) {
                     if ($return['error'] === false && $return['lenght'] > 0) {
                         $response = $return['products'];
 
@@ -178,33 +179,13 @@ if (!class_exists('CFGP_License')) :
             return $return;
         }
 
-        /*
-         * Check if plugin is licensed
+        /**
+         * Determine whether an active GeoAPI service subscription is available.
          *
-         * @return  true/false
+         * Subscription status describes access to the external GeoAPI service and does not
+         * restrict locally implemented WordPress functionality.
          *
-         +======================================================================================+
-         | NOTICE FOR HACKERS AND DEVELOPERS:                                                   |
-         | ----------------------------------                                                   |
-         | If you try to hack this function to activate the hidden functionality of the plugin, |
-         | you can try but the lookup will definitely remain limited.                           |
-         | Our server knows if you have activated the license or not, so there will be a lot of |
-         | problems when trying to force activation.                                            |
-         |                                                                                      |
-         | The license for this plugin is not expensive in general.                             |
-         | Otherwise, if you need a job, let me know.                                           |
-         |                                                                                      |
-         | I am planning to develop a special protection WordPress plugin that will bring a lot |
-         | of work, and for that I need developers who also know how to hack.                   |
-         |                                                                                      |
-         | Because only a hacker can write good protection against hackers. ;)                  |
-         |                                                                                      |
-         | I'm expecting you.                                                                   |
-         |                                                                                      |
-         | Cheers!                                                                              |
-         |                                                                                      |
-         | Contact: https://wpgeocontroller.com/get-involved                                    |
-         +======================================================================================+
+         * @return bool
          */
         public static function activated()
         {
@@ -265,7 +246,7 @@ if (!class_exists('CFGP_License')) :
                 ) {
                     self::$expired = true;
                 } else {
-                    self::$expired = ((int)self::expire_date('YmdH') < (int)date('YmdH'));
+                    self::$expired = ((int)self::expire_date('YmdH') < (int)gmdate('YmdH'));
                 }
             }
 
@@ -293,7 +274,7 @@ if (!class_exists('CFGP_License')) :
                         $date    = new DateTime(self::get('expire_date'));
                         $ex_date = $date->format($format);
                     } else {
-                        $ex_date = date($format, (int)self::get('expire'));
+                        $ex_date = gmdate($format, (int)self::get('expire'));
                     }
                 }
 
@@ -453,7 +434,7 @@ if (!class_exists('CFGP_License')) :
                 'sku'         => $sku,
                 'action'      => 'license_key_activate',
             //	'store_code' => CFGP_STORE_CODE,
-                'domain' => CFGP_U::get_host(true),
+                'domain' => CFGP_U::api_site_host(),
             ];
 
             $request_url = CFGP_Defaults::API[(CFGP_Options::get('enable_ssl', 0) ? 'ssl_' : '') . 'authenticate'];
@@ -498,6 +479,7 @@ if (!class_exists('CFGP_License')) :
                 CFGP_DB_Cache::delete('cfgp-license-response-errors');
                 // Update license
                 $update = [
+                    'domain'      => $response['domain'] ?? $request_pharams['domain'],
                     'key'         => $response['the_key'],
                     'id'          => $response['activation_id'],
                     'expire'      => $response['expire'],
@@ -532,7 +514,7 @@ if (!class_exists('CFGP_License')) :
                 'license key provided has expired',
             ];
             $is_expired_message = static function ($message) use ($expired_messages) {
-                $message = strtolower(rtrim(trim(strip_tags((string)$message)), '.'));
+                $message = strtolower(rtrim(trim(wp_strip_all_tags((string)$message)), '.'));
 
                 return in_array($message, $expired_messages, true);
             };
@@ -576,7 +558,7 @@ if (!class_exists('CFGP_License')) :
                 'sku'           => self::get('sku'),
                 'action'        => 'license_key_deactivate',
                 'store_code'    => CFGP_STORE_CODE,
-                'domain'        => CFGP_U::get_host(true),
+                'domain'        => self::get('domain', CFGP_U::api_site_host()),
             ];
 
             $request_url = CFGP_Defaults::API[(CFGP_Options::get('enable_ssl', 0) ? 'ssl_' : '') . 'authenticate'];
@@ -655,12 +637,13 @@ if (!class_exists('CFGP_License')) :
         public static function get($name = false, $default = null)
         {
             // Get cache
-            $get_option = CFGP_Cache::get('license');
+            $cache_key = self::cache_key();
+            $get_option = CFGP_Cache::get($cache_key);
 
             // If cache is empty, get from the database
             if (!$get_option) {
                 $get_option = CFGP_Cache::set(
-                    'license',
+                    $cache_key,
                     wp_parse_args(
                         (
                             CFGP_NETWORK_ADMIN
@@ -709,6 +692,7 @@ if (!class_exists('CFGP_License')) :
 
             // Get plugin options
             $options = self::get();
+            $previous = $options;
 
             // Get default keys
             $filter = apply_filters('cfgp/license/set/filter', array_keys(CFGP_Defaults::LICENSE));
@@ -735,13 +719,17 @@ if (!class_exists('CFGP_License')) :
 
             // Save new options
             if (CFGP_NETWORK_ADMIN) {
-                update_site_option(CFGP_NAME . '-license', $options, true);
+                $saved = update_site_option(CFGP_NAME . '-license', $options);
             } else {
-                update_option(CFGP_NAME . '-license', $options, true);
+                $saved = update_option(CFGP_NAME . '-license', $options, true);
+            }
+            $entitlement = array_flip(['id', 'domain', 'key', 'sku', 'expire', 'expired', 'status']);
+            if ($saved && array_intersect_key($previous, $entitlement) !== array_intersect_key($options, $entitlement)) {
+                delete_option(CFGP_API_State::OPTION);
             }
 
             // Save to cache
-            CFGP_Cache::set('license', $options);
+            CFGP_Cache::set(self::cache_key(), $options);
             self::$activated = null;
             self::$expired = null;
             self::$expire_dates = [];
@@ -752,6 +740,11 @@ if (!class_exists('CFGP_License')) :
         /*
          * Response code
          */
+        private static function cache_key()
+        {
+            return CFGP_NETWORK_ADMIN ? 'license-network-' . get_current_network_id() : 'license-' . get_current_blog_id();
+        }
+
         private static function response_error_code($key)
         {
             // Error codes

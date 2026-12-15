@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!class_exists('CFGP__Plugin__gravityforms__GF_IP', false)):

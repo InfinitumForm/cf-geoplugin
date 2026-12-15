@@ -12,9 +12,9 @@
  *
  * @version       3.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -61,13 +61,17 @@ if (!class_exists('CFGP_Settings', false)) :
         // Save settings
         public function save_settings()
         {
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+                || !current_user_can(CFGP_NETWORK_ADMIN ? 'manage_network_options' : 'manage_options')) {
+                return;
+            }
             $parse_url = CFGP_U::parse_url();
             $url       = $parse_url['url'];
 
             if ($nonce = CFGP_U::request_string('nonce', false)) {
                 if (wp_verify_nonce($nonce, CFGP_NAME.'-save-settings') !== false) {
-                    if (isset($_POST['cf-geoplugin'])) {
-                        if (CFGP_Options::set($_POST['cf-geoplugin'])) {
+                    if (isset($_POST['cf-geoplugin']) && is_array($_POST['cf-geoplugin'])) {
+                        if (CFGP_Options::set(wp_unslash($_POST['cf-geoplugin']))) {
                             $url = remove_query_arg('save_settings');
                             $url = remove_query_arg('nonce');
                             $url = add_query_arg('rstr_response', 'saved', $url);
@@ -210,8 +214,8 @@ if (!class_exists('CFGP_Settings', false)) :
             } else {
                 $this->add_submenu_page(
                     CFGP_NAME,
-                    __('Activate Unlimited', 'cf-geoplugin'),
-                    '<span class="dashicons dashicons-star-filled"></span> '.__('Activate Unlimited', 'cf-geoplugin'),
+                    __('Connect API Subscription', 'cf-geoplugin'),
+                    '<span class="dashicons dashicons-star-filled"></span> '.__('Connect API Subscription', 'cf-geoplugin'),
                     'manage_options',
                     CFGP_NAME . '-activate',
                     'license__callback'

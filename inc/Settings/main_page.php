@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -62,7 +62,7 @@ $copy_allowed_html = [
 ];
 
 ?>
-<div class="wrap cfgp-wrap cfgp-copy-scope" id="<?php echo esc_attr(sanitize_text_field($_GET['page'] ?? null)); ?>" data-copy-label="<?php esc_attr_e('Copy', 'cf-geoplugin'); ?>" data-copied-label="<?php esc_attr_e('Copied', 'cf-geoplugin'); ?>" data-copy-failed-label="<?php esc_attr_e('Copy failed', 'cf-geoplugin'); ?>">
+<div class="wrap cfgp-wrap cfgp-copy-scope" id="<?php echo esc_attr(sanitize_text_field(wp_unslash($_GET['page'] ?? null))); ?>" data-copy-label="<?php esc_attr_e('Copy', 'cf-geoplugin'); ?>" data-copied-label="<?php esc_attr_e('Copied', 'cf-geoplugin'); ?>" data-copy-failed-label="<?php esc_attr_e('Copy failed', 'cf-geoplugin'); ?>">
 	<h1 class="wp-heading-inline"><i class="cfa cfa-map-marker"></i> <?php esc_html_e('Geo Controller', 'cf-geoplugin'); ?></h1>
     <hr class="wp-header-end">
 

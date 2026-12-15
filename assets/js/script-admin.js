@@ -1,4 +1,88 @@
 (function ($) {
+	// Register the news controls independently of the other admin widgets.
+	$(function () {
+		var $box = $('#cfgp-postbox-rss');
+		if (!$box.length) return;
+		var $opt = $box.find('.cfgp-news-opt-in'),
+			$content = $box.find('.cfgp-news-content'),
+			$status = $box.find('.cfgp-news-status'),
+			$controls = $box.find('.cfgp-news-controls'),
+			$retry = $box.find('.cfgp-news-retry'),
+			enabled = $opt.prop('hidden'),
+			busy = false;
+		$box.find('.cfgp-news-enable').prop('checked', enabled);
+
+		function request(action, data, type) {
+			data = $.extend({action: action, nonce: $box.attr('data-nonce')}, data);
+			if ($box.attr('data-network') === '1') {
+				data.network = '1';
+			}
+			return $.ajax({url: CFGP.newsAjaxUrl, method: 'POST', dataType: type, data: data});
+		}
+
+		function load() {
+			if (busy || !enabled) return;
+			busy = true;
+			$retry.prop('hidden', true);
+			$status.text(CFGP.label.loading);
+			request('cfgp_rss_feed', {}, 'html').done(function (html) {
+				$content.html(html);
+				$status.empty();
+			}).fail(function () {
+				$status.text(CFGP.label.rss.error);
+				$retry.prop('hidden', false);
+			}).always(function () {
+				busy = false;
+			});
+		}
+
+		function save(nextEnabled) {
+			if (busy || enabled === nextEnabled) return;
+			var $check = $box.find('.cfgp-news-enable'),
+				saved = false;
+			busy = true;
+			$check.prop('disabled', true);
+			$status.text(CFGP.label.loading);
+			request('cfgp_news_preference', {enabled: nextEnabled ? '1' : '0'}, 'json')
+				.done(function (response) {
+					saved = !!(response && response.success);
+				}).always(function () {
+					busy = false;
+					$check.prop('disabled', false);
+					if (!saved) {
+						$check.prop('checked', enabled);
+						$status.text(CFGP.label.settings.fail);
+						return;
+					}
+
+					enabled = nextEnabled;
+					$opt.prop('hidden', enabled);
+					$controls.prop('hidden', !enabled);
+					$check.prop('checked', enabled);
+					if (enabled) {
+						load();
+					} else {
+						$content.empty();
+						$status.empty();
+						$retry.prop('hidden', true);
+					}
+				});
+		}
+
+		$box.on('change', '.cfgp-news-enable', function () {
+			if (this.checked) save(true);
+		});
+		$box.on('click', '.cfgp-news-disable', function (event) {
+			event.preventDefault();
+			save(false);
+		});
+		$box.on('click', '.cfgp-news-retry', function (event) {
+			event.preventDefault();
+			load();
+		});
+		if ($content.hasClass('cfgp-load-rss-feed')) load();
+	});
+
 	var custom_uploader,
 		custom_uploader_timeout,
 		debounce,
@@ -608,26 +692,6 @@
 		custom_uploader.open();
 	});
 	
-	/*
-	 * Set RSS Feed
-	 */
-	(function($feed){
-		if( $feed.length > 0 )
-		{
-			$.ajax({
-				url: (typeof ajaxurl !== 'undefined' ? ajaxurl : CFGP.ajaxurl),
-				method: 'post',
-				accept: 'text/html',
-				data: {
-					action : 'cfgp_rss_feed'
-				},
-				cache: true
-			}).done( function( data ) {
-				$feed.html(data).removeClass('cfgp-load-rss-feed');
-			});
-		}
-	}( $('.cfgp-load-rss-feed') ));	
-
 	/*
 	 * Add Geolocate Menus 
 	 */

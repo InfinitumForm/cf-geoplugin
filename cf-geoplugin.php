@@ -8,7 +8,7 @@
  * Plugin Name:       Geo Controller - IP Geolocation & Geotargeting
  * Plugin URI:        https://wpgeocontroller.com/
  * Description:       Turn visitor locations into conversions with personalized content, smart geo redirects, targeted offers and WooCommerce localization.
- * Version:           9.0.9
+ * Version:           9.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.0
  * Author:            INFINITUM FORM
@@ -19,11 +19,16 @@
  * Domain Path:       /languages
  * Network:           true
  *
+ * Originally created and developed by Ivijan-Stefan Stipic.
+ * The project was subsequently transferred to INFINITUM FORM, which is its
+ * current owner and publisher. Ivijan-Stefan Stipic continues contributing
+ * to the project as a software developer.
+ *
  * Copyright (C) 2015-2022 Ivijan-Stefan Stipic
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2 of the License, or
  * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
@@ -35,9 +40,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -56,7 +61,7 @@ if (!defined('CFGP_LIBRARY_VERSION')) {
 
 // Database version
 if (!defined('CFGP_DATABASE_VERSION')) {
-    define('CFGP_DATABASE_VERSION', '1.0.3');
+    define('CFGP_DATABASE_VERSION', '1.0.4');
 }
 // Globals
 global $cfgp_version;

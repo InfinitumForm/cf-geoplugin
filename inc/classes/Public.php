@@ -13,7 +13,7 @@
  */
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -22,6 +22,8 @@ if (!defined('ABSPATH')) {
 
 if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
 {
+    private $output_buffer_level = null;
+
     public function __construct()
     {
         if (CFGP_Options::get('enable_css', 0)) {
@@ -52,8 +54,7 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
 
         $this->add_action('wp_enqueue_scripts', 'enqueue_scripts');
 
-        $this->add_action('wp_loaded', 'output_buffer_start', 100);
-        $this->add_action('shutdown', 'output_buffer_end', 100);
+        $this->add_action('template_redirect', 'output_buffer_start', 100);
     }
 
     /*
@@ -162,7 +163,7 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
         $request_action = isset($_REQUEST['action']) && is_scalar($_REQUEST['action']) ? sanitize_text_field((string) $_REQUEST['action']) : '';
         $is_ajax = ($request_action == 'cfgp_display_control_css');
 
-        $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
+        $CFGEO = CFGP_U::public_geolocation();
 
         if (empty($CFGEO) || !is_array($CFGEO)) {
             return;
@@ -416,7 +417,7 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
      */
     public function javascript_support()
     {
-        $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
+        $CFGEO = CFGP_U::public_geolocation();
 
         if (empty($CFGEO)) {
             return;
@@ -552,7 +553,25 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
      */
     public function output_buffer_start()
     {
-        ob_start([&$this, 'output_buffer_callback'], 0, PHP_OUTPUT_HANDLER_REMOVABLE);
+        if ($this->output_buffer_level !== null || wp_doing_ajax() || wp_is_json_request()
+            || is_feed() || is_trackback() || (defined('REST_REQUEST') && REST_REQUEST)) {
+            return;
+        }
+
+        if (ob_start(function ($content, $phase) {
+            try {
+                return $this->output_buffer_callback($content);
+            } finally {
+                // Clear ownership even if another component ends this buffer.
+                if ($phase & PHP_OUTPUT_HANDLER_FINAL) {
+                    $this->output_buffer_level = null;
+                }
+            }
+        })) {
+            $this->output_buffer_level = ob_get_level();
+            // Give our buffer a chance to finish before WordPress flushes the stack.
+            $this->add_action('shutdown', 'output_buffer_end', 0);
+        }
     }
 
     /*
@@ -561,7 +580,11 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
      */
     public function output_buffer_end()
     {
-        ob_get_clean();
+        // A nested buffer belongs to another component. Leave the stack intact so WordPress
+        // or PHP can flush it in order and pass its output through our callback.
+        if ($this->output_buffer_level !== null && ob_get_level() === $this->output_buffer_level) {
+            ob_end_flush();
+        }
     }
 
     /*
@@ -571,23 +594,46 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
     public function output_buffer_callback($content)
     {
 
-        // Let's do a tags
-        if ($API = CFGP_U::api(false, CFGP_Defaults::API_RETURN)) {
+        foreach (headers_list() as $header) {
+            if (stripos($header, 'Content-Disposition: attachment') === 0
+                || (stripos($header, 'Content-Type:') === 0 && stripos($header, 'text/html') === false)) {
+                return $content;
+            }
+        }
+
+        // Replace placeholders only in HTML responses.
+        if ($API = CFGP_U::public_geolocation()) {
             $remove_tags = [
                 'error',
                 'error_message',
                 'postcode',
             ];
 
+            $tokens = [];
             foreach (apply_filters('cfgp/render/tags', $API) as $key => $value) {
                 if (in_array($key, $remove_tags, true)) {
                     continue;
                 }
-                $content = str_replace('%%'.$key.'%%', $value ?? '', $content);
+                if (is_scalar($value)) {
+                    $tokens['%%' . $key . '%%'] = esc_html((string)$value);
+                }
             }
         }
 
-        return $content;
+        if (empty($tokens)) {
+            return $content;
+        }
+        $parts = preg_split('~(<(?:script|style)\b[^>]*>.*?</(?:script|style)\s*>)~is', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false) {
+            return $content;
+        }
+        foreach ($parts as $index => &$part) {
+            if ($index % 2 === 0) {
+                $part = strtr($part, $tokens);
+            }
+        }
+        unset($part);
+        return implode('', $parts);
     }
 
     /*

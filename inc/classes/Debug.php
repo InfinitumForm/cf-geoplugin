@@ -12,9 +12,9 @@
  *
  * @version       1.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -84,82 +84,35 @@ if (!class_exists('CFGP_Debug', false)) : class CFGP_Debug extends CFGP_Global
      */
     public static function write($path, $filename = 'cf_geoplugin_debug.log')
     {
-        // Check is there is a logs
-        if (empty(self::$data)) {
-            throw new Exception(esc_html__('There is no logs', 'cf-geoplugin'));
-
-            return 0;
+        if (!self::$data || !path_is_absolute($path) || wp_is_stream($path)
+            || wp_basename($filename) !== $filename || !preg_match('/^[a-z0-9._-]+\.log$/iD', $filename)) {
+            return false;
         }
 
-        // Fix directory separator (Win OS)
-        if (CFGP_OS::is_win()) {
-            $path = str_replace('\\', DIRECTORY_SEPARATOR, $path);
+        // Require an existing local directory and keep generated logs out of the distributable plugin.
+        $directory = realpath($path);
+        $plugin = realpath(CFGP_ROOT);
+        if (!$directory || !$plugin || !is_dir($directory)
+            || stripos(trailingslashit(wp_normalize_path($directory)), trailingslashit(wp_normalize_path($plugin))) === 0) {
+            return false;
         }
 
-        // Check is there a directory and try to create one if not exists
-        if (!file_exists($path)) {
-
-            mkdir($path, 0644, true);
-
-            if (!file_exists($path)) {
-                throw new Exception(sprintf(
-                    /* translators: %s: filesystem path. */
-                    esc_html__('There is no directory on the path: "%s"', 'cf-geoplugin'),
-                    esc_html($path)
-                ));
-
-                return -1;
-            }
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        global $wp_filesystem;
+        if (!WP_Filesystem(false, $directory) || !$wp_filesystem->is_writable($directory)) {
+            return false;
         }
 
-        // Check is directory writable
-        if (!is_writable($path)) {
-            throw new Exception(sprintf(
-                /* translators: %s: filesystem path. */
-                esc_html__('Directory "%s" is not writable', 'cf-geoplugin'),
-                esc_html($path)
-            ));
-
-            return -2;
+        $target = trailingslashit($directory) . $filename;
+        if (is_link($target)) {
+            return false;
         }
-
-        // Build full path
-        $full_path = $path . DIRECTORY_SEPARATOR . $filename;
-
-        // Unlink existing file
-        if (file_exists($full_path) && is_writable($full_path)) {
-            unlink($full_path);
-        }
-
-        // Save logs to file and return full path
-        if ($fo = fopen($full_path, 'w')) {
-
-            fwrite($fo, '+=====================================================================' . PHP_EOL, 79);
-            $title = sprintf(
-                '| %s - %s',
-                __('Geo Controller Debug', 'cf-geoplugin'),
-                date('Y-m-d H:i:s p e')
-            );
-            fwrite($fo, $title . PHP_EOL, (strlen($title . PHP_EOL) + 8));
-            fwrite($fo, '+=====================================================================' . PHP_EOL, 79);
-
-            foreach (self::$data as $i => $txt) {
-                fwrite($fo, $txt . PHP_EOL, (strlen($txt . PHP_EOL) + 8));
-            }
-            fclose($fo);
-
-            return $full_path;
-        }
-
-        // Everything fail
-        throw new Exception(sprintf(
-            /* translators: %s: log file path. */
-            esc_html__('Unable to write file: "%s"', 'cf-geoplugin'),
-            esc_html($full_path)
-        ));
-
-        return false;
+        $line = str_repeat('=', 69);
+        $log = implode(PHP_EOL, [$line, __('Geo Controller Debug', 'cf-geoplugin') . ' - ' . gmdate('c'), $line]);
+        $log .= PHP_EOL . wp_strip_all_tags(implode(PHP_EOL, self::$data)) . PHP_EOL;
+        return $wp_filesystem->put_contents($target, $log, 0600) ? $target : false;
     }
+
 
     /*
      * Write log file

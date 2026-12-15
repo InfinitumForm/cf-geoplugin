@@ -10,9 +10,9 @@
  * @author            Ivijan-Stefan Stipic
  */
 
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -63,7 +63,6 @@ if (!class_exists('CFGP_Plugins', false)) : class CFGP_Plugins extends CFGP_Glob
                 $plugins = array_map('trim', $plugins);
                 $plugins = array_filter($plugins);
 
-                //	var_dump($plugins); exit;
                 foreach ($plugins as $plugin) {
                     CFGP_Options::set("enable-{$plugin}", 1);
                 }

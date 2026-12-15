@@ -3,12 +3,12 @@
 /*
  * Plugin setup
  *
- * @author     Ivijan-Stefan Stipic <creativform@gmail.com>
+ * @author     Ivijan-Stefan Stipic
  * @since      8.0.0
 */
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -17,17 +17,7 @@ if (!defined('ABSPATH')) {
 
 // Find wp-admin file path
 if (!defined('WP_ADMIN_DIR')) {
-    // Default wp-admin directory
-    $wp_admin_dir = ABSPATH . 'wp-admin';
-
-    // Verify if wp-admin exists
-    if (!is_dir($wp_admin_dir)) {
-        // Fallback if wp-admin is not found in the default location
-        $wp_admin_dir = dirname(WP_CONTENT_DIR) . '/wp-admin';
-    }
-
-    // Define the constant WP_ADMIN_DIR
-    define('WP_ADMIN_DIR', rtrim($wp_admin_dir, '/\\'));
+    define('WP_ADMIN_DIR', ABSPATH . 'wp-admin');
 }
 
 // Enable or disable REST
@@ -45,9 +35,10 @@ if (!defined('CFGP_STORE_CODE')) {
     define('CFGP_STORE_CODE', 'YR5pv3FU8l78v3N'); // DON'T TOUCH!!!
 }
 
-// Geo Controller remote API request method (GET or POST)
+// An explicit CFGP_API_REQUEST_METHOD of GET or POST overrides the route defaults.
 if (!defined('CFGP_API_REQUEST_METHOD')) {
-    define('CFGP_API_REQUEST_METHOD', 'GET');
+    define('CFGP_API_REQUEST_METHOD', 'POST');
+    define('CFGP_API_DEFAULT_REQUEST_METHOD', true);
 }
 
 // Opt-in emergency HTTP fallback for Defender geolocation only.
@@ -283,7 +274,7 @@ if (!defined('CFGP_MULTISITE') && defined('WP_ALLOW_MULTISITE') && WP_ALLOW_MULT
 if (!defined('CFGP_MULTISITE')) {
     // New safer approach
     if (!function_exists('is_plugin_active_for_network')) {
-        include WP_ADMIN_DIR . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'plugin.php';
+        require_once WP_ADMIN_DIR . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'plugin.php';
     }
 
     if (file_exists(WP_ADMIN_DIR . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'plugin.php')) {

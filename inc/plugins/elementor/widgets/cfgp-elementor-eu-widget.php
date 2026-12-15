@@ -1,5 +1,5 @@
 <?php if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!class_exists('CFGP_Elementor_Eu_Widget', false)) :

@@ -1,5 +1,12 @@
 == Changelog ==
 
+= 9.1.0 =
+* Default to HTTPS POST for geolocation and protect license credentials from URLs.
+* Persist quota exhaustion and honor server reset and retry instructions while serving valid cached locations.
+* Coordinate concurrent lookups and retry attempts across WordPress requests.
+* Derive API site identity from WordPress settings and support automatic enrollment when enabled by the API.
+* Restore PHP 7.0 parsing for the administration map script.
+
 = 9.0.9 =
 * Improved API security and authorization.
 * Fixed WooCommerce payment gateway filtering

@@ -11,9 +11,9 @@
  *
  * @version       1.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -54,7 +54,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
             if (
                 !isset($_POST[CFGP_NAME . '-page-seo-redirection-nonce'])
                 || !wp_verify_nonce(
-                    sanitize_text_field($_POST[CFGP_NAME . '-page-seo-redirection-nonce']),
+                    sanitize_text_field(wp_unslash($_POST[CFGP_NAME . '-page-seo-redirection-nonce'])),
                     CFGP_NAME . '-page-seo-redirection'
                 )
             ) {
@@ -99,8 +99,9 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
         }
 
         // Geo Tags
-        if (in_array($post_type, CFGP_Options::get('enable_geo_tag', []), true)) {
-            if (CFGP_U::request('cfgp-geotag-enable', false)) {
+        if (in_array($post_type, CFGP_Options::get('enable_geo_tag', []), true)
+            && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cfgp_geotag_nonce'] ?? '')), 'cfgp-save-geotag')) {
+            if (CFGP_Options::sanitize(wp_unslash($_POST['cfgp-geotag-enable'] ?? false))) {
                 foreach ([
                     'cfgp-dc-title',
                     'cfgp-region',
@@ -108,7 +109,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
                     'cfgp-latitude',
                     'cfgp-longitude',
                 ] as $meta) {
-                    update_post_meta($post_id, $meta, CFGP_Options::sanitize(CFGP_U::request($meta, false)));
+                    update_post_meta($post_id, $meta, wp_slash(CFGP_Options::sanitize(wp_unslash($_POST[$meta] ?? false))));
                 }
                 update_post_meta($post_id, 'cfgp-geotag-enable', 1);
             } else {
@@ -219,6 +220,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
         }
 
         $this->enqueue_geo_tag_map_script($cfgp_dc_title, $cfgp_latitude, $cfgp_longitude);
+        wp_nonce_field('cfgp-save-geotag', 'cfgp_geotag_nonce');
         ?>
 <div id="cfgp-geo-tag-container">
     <label for="geo-tag-geotag-enable"><input type="checkbox" name="cfgp-geotag-enable" id="geo-tag-geotag-enable" value="1" <?php checked($cfgp_enable, 1, true); ?>> <?php esc_html_e('Enable Geo Tag on this page', 'cf-geoplugin'); ?></label>
@@ -263,8 +265,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
         }
 
         $api_url = trailingslashit(CFGP_Defaults::API['googleapis_map']) . 'api/js?key=' . rawurlencode((string)CFGP_Options::get('map_api_key')) . '&libraries=places';
-        $script  = sprintf(
-            <<<'JS'
+        $script_template = <<<'JS'
 (function(){
     var cfgpGeoTagTitle = %1$s;
     var cfgpGeoTagLat = %2$s;
@@ -414,7 +415,9 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
         }
     }));
 }());
-JS,
+JS;
+        $script = sprintf(
+            $script_template,
             wp_json_encode((string)$title),
             wp_json_encode((float)$latitude),
             wp_json_encode((float)$longitude),

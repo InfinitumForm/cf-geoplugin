@@ -14,9 +14,9 @@
  *
  * @version       3.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -204,7 +204,7 @@ if (!class_exists('CFGP_Global', false)) : class CFGP_Global
      * Hook for add_meta_box()
      * @author        Ivijan-Stefan Stipic
     */
-    public function add_meta_box(string $id, string $title, $callback, $screen = null, string $context = 'advanced', string $priority = 'default', array $callback_args = null)
+    public function add_meta_box(string $id, string $title, $callback, $screen = null, string $context = 'advanced', string $priority = 'default', $callback_args = null)
     {
         if (!is_array($callback)) {
             $callback = [&$this, $callback];

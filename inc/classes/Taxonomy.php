@@ -11,9 +11,9 @@
  *
  * @version       1.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -193,6 +193,7 @@ if (!class_exists('CFGP_Taxonomy', false)) : class CFGP_Taxonomy extends CFGP_Gl
     public function add_postcode_fields($taxonomy)
     { ?>
 <div class="form-field term-country-wrap">
+    <?php wp_nonce_field('cfgp_save_postcode', 'cfgp_postcode_nonce', false); ?>
 	<label for="country"><?php esc_html_e('Country', 'cf-geoplugin'); ?></label>
 	<?php CFGP_Form::select_countries(['name' => 'country', 'class' => 'cfgp_select2']); ?>
 	<p><?php esc_html_e('Select the country where this postcode is from.', 'cf-geoplugin'); ?></p>
@@ -215,6 +216,7 @@ if (!class_exists('CFGP_Taxonomy', false)) : class CFGP_Taxonomy extends CFGP_Gl
 		<label for="country"><?php esc_html_e('Country', 'cf-geoplugin'); ?></label>
 	</th>
 	<td>
+        <?php wp_nonce_field('cfgp_save_postcode', 'cfgp_postcode_nonce', false); ?>
 		<?php CFGP_Form::select_countries(['name' => 'country', 'class' => 'cfgp_select2'], $country); ?>
 		<p class="description"><?php esc_html_e('Select the country where this postcode is from.', 'cf-geoplugin'); ?></p>
 	</td>
@@ -262,28 +264,18 @@ if (!class_exists('CFGP_Taxonomy', false)) : class CFGP_Taxonomy extends CFGP_Gl
     // Add fields to taxonomy postcodes in the database
     public function save_postcode_fields($term_id)
     {
-
-        if (isset($_POST[ 'country' ])) {
-            update_term_meta(
-                $term_id,
-                'country',
-                CFGP_U::strtolower(sanitize_text_field($_POST[ 'country' ]))
-            );
+        if (!current_user_can('edit_term', $term_id)
+            || !wp_verify_nonce(CFGP_U::request_string('cfgp_postcode_nonce', ''), 'cfgp_save_postcode')) {
+            return;
         }
-
-        if (isset($_POST[ 'city' ])) {
-            update_term_meta(
-                $term_id,
-                'city',
-                sanitize_text_field($_POST[ 'city' ])
-            );
-            update_term_meta(
-                $term_id,
-                'city_slug',
-                sanitize_title(sanitize_text_field($_POST[ 'city' ]))
-            );
+        if (isset($_POST['country']) && is_string($_POST['country'])) {
+            update_term_meta($term_id, 'country', strtolower(sanitize_text_field(wp_unslash($_POST['country']))));
         }
-
+        if (isset($_POST['city']) && is_string($_POST['city'])) {
+            $city = sanitize_text_field(wp_unslash($_POST['city']));
+            update_term_meta($term_id, 'city', $city);
+            update_term_meta($term_id, 'city_slug', sanitize_title($city));
+        }
     }
 
     /*

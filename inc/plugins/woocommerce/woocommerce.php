@@ -1,5 +1,5 @@
 <?php if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 /**
  * WooCommerce integration
@@ -73,13 +73,11 @@ if (!class_exists('CFGP__Plugin__woocommerce', false)):
             $this->add_action('woocommerce_settings_tabs_cf_geoplugin_payment_restriction', 'cfgp_woocommerce_payment_settings');
 
             // Add settings
-            if (CFGP_License::level() >= 2 || CFGP_U::dev_mode()) {
-                // Save our settings for payments
-                $this->add_action('woocommerce_update_options_cf_geoplugin_payment_restriction', 'cfgp_woocommerce_payment_settings_save');
-                // Disable payment gateways for specific users.
-                $this->add_filter('woocommerce_available_payment_gateways', 'cfgp_woocommerce_payment_disable');
+            // Save our settings for payments
+            $this->add_action('woocommerce_update_options_cf_geoplugin_payment_restriction', 'cfgp_woocommerce_payment_settings_save');
+            // Disable payment gateways for specific users.
+            $this->add_filter('woocommerce_available_payment_gateways', 'cfgp_woocommerce_payment_disable');
 				$this->add_filter('woocommerce_paypal_payments_proceed_to_checkout_button_renderer_hook', 'cfgp_woocommerce_paypal_cart_renderer_enabled', 99);
-            }
 
             // Save base currency value
             $this->add_action('woocommerce_update_options_general', 'woocommerce_update_options_general');
@@ -707,6 +705,18 @@ if ($flag = CFGP_U::admin_country_flag($order->get_billing_country())) {
         // Show options for payment tab
         public function cfgp_woocommerce_payment_settings()
         {
+            ?>
+            <div class="notice notice-info inline">
+                <p><?php esc_html_e("Payment method restrictions depend on available customer location data. If the free GeoAPI daily lookup allowance is exhausted or the service is temporarily unavailable, cached data and WooCommerce customer location information will be used where available. If the customer's location cannot be determined, location-based payment restrictions may not be applied.", 'cf-geoplugin'); ?></p>
+                <?php if (!CFGP_License::has_activation() || CFGP_License::requires_renewal()) : ?>
+                    <p>
+                        <?php esc_html_e('For high-traffic stores, we recommend activating a GeoAPI subscription with a higher lookup allowance to ensure consistent access to geolocation data and reduce the risk of exhausting the daily limit.', 'cf-geoplugin'); ?>
+                        <br><br><strong><a href="<?php echo esc_url(admin_url('admin.php?page=cf-geoplugin-activate')); ?>"><?php esc_html_e('View GeoAPI subscription plans', 'cf-geoplugin'); ?></a></strong>
+                    </p>
+                <?php endif; ?>
+                <p><?php esc_html_e('WooCommerce Payments Control is fully available regardless of your GeoAPI subscription status.', 'cf-geoplugin'); ?></p>
+            </div>
+            <?php
             woocommerce_admin_fields($this->get_payment_settings());
         }
 
@@ -750,29 +760,11 @@ if ($flag = CFGP_U::admin_country_flag($order->get_billing_country())) {
 
                     $custom_attributes = [];
 
-                    // Check license level and activation status
-                    if (CFGP_License::level() < 2 && !CFGP_License::activated()) {
-                        $custom_attributes['disabled'] = true;
-                    }
-
-                    // Enable options in dev mode even if disabled by license
-                    if (isset($custom_attributes['disabled']) && CFGP_U::dev_mode()) {
-                        unset($custom_attributes['disabled']);
-                    }
-
                     // Set up the settings array with description and country-specific controls
                     $settings[] = [
                         'name' => __('Geo Controller Payments Control', 'cf-geoplugin'),
                         'type' => 'title',
-                        'desc' => __('Configure payment methods for each country in a detailed and precise manner.', 'cf-geoplugin') . (
-                            (isset($custom_attributes['disabled']) && $custom_attributes['disabled']) || CFGP_U::dev_mode()
-                    ? ' <br><span style="color:#dc3545;">' . sprintf(
-                        /* translators: %s: link to the Geo Controller license activation page. */
-                        __('This option is only available with the licensed version of the %s.', 'cf-geoplugin'),
-                        '<a href="' . esc_url(CFGP_U::admin_url('admin.php?page=cf-geoplugin-activate')) . '">Geo Controller</a>'
-                    ) . '</span>'
-                    : ''
-                        ) . '<hr>',
+                        'desc' => __('Configure payment methods for each country in a detailed and precise manner.', 'cf-geoplugin') . ' ' . __('Geolocation does not replace regulatory, sanctions, fraud prevention, or payment processor controls.', 'cf-geoplugin') . '<hr>',
                         'id' => 'cf_geoplugin_payment_restriction',
                     ];
 
@@ -931,25 +923,33 @@ if ($flag = CFGP_U::admin_country_flag($order->get_billing_country())) {
 		}
 
         // Disable payments for specific users
+        private function checkout_country($value)
+        {
+            if (!is_string($value) || !preg_match('/^[a-z]{2}$/iD', trim($value))) {
+                return '';
+            }
+            return strtolower(trim($value));
+        }
+
         public function cfgp_woocommerce_payment_disable($gateways)
         {
             $original_gateways = $gateways;
 
             // Check if we're in the admin area to prevent unintended changes
-            if (is_admin()) {
+            if (is_admin() && !(wp_doing_ajax() && defined('WC_DOING_AJAX') && WC_DOING_AJAX)) {
                 return $gateways;
             }
 
             // Prefer submitted checkout data, then the customer session used by the Store API.
             $current_country = '';
 
-            foreach (['s_country', 'billing_country'] as $country_field) {
-                if (isset($_POST[ $country_field ])) {
-                    $posted_country = wp_unslash($_POST[ $country_field ]);
-
-                    if (is_string($posted_country) || is_numeric($posted_country)) {
-                        $current_country = sanitize_text_field((string)$posted_country);
-
+            $order_review = wp_doing_ajax() && defined('WC_DOING_AJAX') && WC_DOING_AJAX
+                && wp_verify_nonce(CFGP_U::request_string('security', ''), 'update-order-review');
+            $checkout = wp_verify_nonce(CFGP_U::request_string('woocommerce-process-checkout-nonce', ''), 'woocommerce-process_checkout');
+            if ($order_review || $checkout) {
+                foreach (['s_country', 'billing_country'] as $country_field) {
+                    if (isset($_POST[$country_field]) && is_string($_POST[$country_field])) {
+                        $current_country = $this->checkout_country(sanitize_text_field(wp_unslash($_POST[$country_field])));
                         if ($current_country !== '') {
                             break;
                         }
@@ -959,21 +959,13 @@ if ($flag = CFGP_U::admin_country_flag($order->get_billing_country())) {
 
             if ($current_country === '' && WC()->customer instanceof WC_Customer) {
                 $customer_country = WC()->customer->get_billing_country();
-                $current_country  = is_string($customer_country) || is_numeric($customer_country)
-                    ? sanitize_text_field((string)$customer_country)
-                    : '';
+                $current_country = $this->checkout_country($customer_country);
             }
 
             if ($current_country === '') {
                 $api_country     = CFGP_U::api('country_code', null);
-                $current_country = is_string($api_country) || is_numeric($api_country)
-                    ? sanitize_text_field((string)$api_country)
-                    : '';
+                $current_country = $this->checkout_country($api_country);
             }
-
-            $current_country = is_string($current_country) || is_numeric($current_country)
-                ? strtolower(sanitize_text_field((string)$current_country))
-                : '';
 
             if ($current_country === '') {
                 return $gateways;

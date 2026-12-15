@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 /**
@@ -163,17 +163,12 @@ if (!class_exists('CFGP_Cache', false)) : class CFGP_Cache
      */
     private static function garbage_cleaner()
     {
-        if (!function_exists('mt_getrandmax') || !is_array(self::$cache)) {
+        if (!is_array(self::$cache)) {
             return;
         }
 
-        if (function_exists('mt_rand')) {
-            $getrandmax = mt_getrandmax();
-            $rand       = mt_rand();
-        } else {
-            $getrandmax = getrandmax();
-            $rand       = rand();
-        }
+        $getrandmax = mt_getrandmax();
+        $rand = random_int(0, $getrandmax);
 
         $exclude = apply_filters('cfgp/cache/exclude_from_cleaning', [
             // Classes

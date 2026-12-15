@@ -12,9 +12,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -29,7 +29,7 @@ if (!class_exists('CFGP_IP')) :
          *
          * @since	1.3.5
          *
-         * @author  Ivijan-Stefan Stipic <creativform@gmail.com>
+         * @author  Ivijan-Stefan Stipic
          *
          * @return $string Client IP
          */
@@ -168,8 +168,6 @@ if (!class_exists('CFGP_IP')) :
             // Let's ask server?
             $external_servers = apply_filters('cfgp/ip/external_servers', [
                 'https://ident.me',
-                'https://api.my-ip.io/v1/ip',
-                'https://api.ipify.org',
             ]);
 
             // We have already cached this IP?
@@ -178,9 +176,12 @@ if (!class_exists('CFGP_IP')) :
             }
 
             // let's try the last thing, why not?
-            if (CFGP_U::is_connected()) {
+            if (CFGP_U::service_connected()) {
                 foreach ($external_servers as $server) {
-                    $response = wp_remote_get($server);
+                    if (wp_parse_url($server, PHP_URL_SCHEME) !== 'https') {
+                        continue;
+                    }
+                    $response = wp_safe_remote_get($server, ['timeout' => 3, 'redirection' => 0, 'user-agent' => 'Geo-Controller/' . CFGP_VERSION]);
 
                     if (is_array($response) && !is_wp_error($response)) {
                         $ip = $response['body'];
@@ -203,7 +204,7 @@ if (!class_exists('CFGP_IP')) :
          *
          * @since   4.0.0
          *
-         * @author  Ivijan-Stefan Stipic <creativform@gmail.com>
+         * @author  Ivijan-Stefan Stipic
          *
          * @pharam  $list - array of bad IP's  IP => RANGE or IP
          *
@@ -278,7 +279,7 @@ if (!class_exists('CFGP_IP')) :
          *
          * @since    4.0.0
          *
-         * @author   Ivijan-Stefan Stipic <creativform@gmail.com>
+         * @author   Ivijan-Stefan Stipic
          *
          * @return $string Server IP
          */
@@ -483,7 +484,7 @@ if (!class_exists('CFGP_IP')) :
          *
          * @since    8.0.0
          *
-         * @author   Ivijan-Stefan Stipic <creativform@gmail.com>
+         * @author   Ivijan-Stefan Stipic
          *
          * @return (bool) true/false
          */
@@ -518,7 +519,7 @@ if (!class_exists('CFGP_IP')) :
          *
          * @since    8.0.0
          *
-         * @author   Ivijan-Stefan Stipic <creativform@gmail.com>
+         * @author   Ivijan-Stefan Stipic
          *
          * @return (bool) true/false
          */
@@ -533,7 +534,7 @@ if (!class_exists('CFGP_IP')) :
 				return false;
 			}
 
-			$cache_name = '__is_localhost';
+			$cache_name = '__is_localhost_' . get_current_blog_id();
 
 			$is_localhost = CFGP_Cache::get($cache_name, null);
 
@@ -542,7 +543,7 @@ if (!class_exists('CFGP_IP')) :
 			}
 
 			$ip   = null;
-			$host = null;
+			$host = strtolower(trim((string)wp_parse_url(home_url(), PHP_URL_HOST), '[]'));
 
 			// Detect IP
 			if (!empty($_SERVER['REMOTE_ADDR'])) {
@@ -550,13 +551,6 @@ if (!class_exists('CFGP_IP')) :
 					wp_unslash($_SERVER['REMOTE_ADDR']),
 					FILTER_VALIDATE_IP
 				);
-			}
-
-			// Detect host (without port)
-			if (!empty($_SERVER['HTTP_HOST'])) {
-				$host = strtolower(preg_replace('/:\d+$/', '', wp_unslash($_SERVER['HTTP_HOST'])));
-			} elseif (!empty($_SERVER['SERVER_NAME'])) {
-				$host = strtolower(wp_unslash($_SERVER['SERVER_NAME']));
 			}
 
 			$localhost = false;
@@ -622,7 +616,7 @@ if (!class_exists('CFGP_IP')) :
          *
          * @since	1.3.5
          *
-         * @author  Ivijan-Stefan Stipic <creativform@gmail.com>
+         * @author  Ivijan-Stefan Stipic
          *
          * @return (string) IP address or (bool) false
          */

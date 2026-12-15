@@ -11,9 +11,9 @@
  *
  * @version       3.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -40,6 +40,7 @@ if (!class_exists('CFGP_Admin', false)) :
             $this->add_action('manage_edit-cf-geoplugin-postcode_columns', 'rename__cf_geoplugin_postcode__column');
 
             $this->add_action('wp_ajax_cfgp_rss_feed', 'ajax__rss_feed');
+            $this->add_action('wp_ajax_cfgp_news_preference', 'ajax__news_preference');
             $this->add_action('wp_ajax_cfgp_dashboard_rss_feed', 'ajax__dashboard_rss_feed');
 
             $this->add_action('wp_network_dashboard_setup', 'register_dashboard_widget');
@@ -71,17 +72,11 @@ if (!class_exists('CFGP_Admin', false)) :
         public function update_database()
         {
             if (
-                ($_GET['cf_geoplugin_db_update'] ?? null) == 'true'
-                && wp_verify_nonce(($_GET['cf_geoplugin_nonce'] ?? null), 'cf_geoplugin_db_update')
+                current_user_can('manage_options')
+                && CFGP_U::request_string('cf_geoplugin_db_update') === 'true'
+                && wp_verify_nonce(CFGP_U::request_string('cf_geoplugin_nonce'), 'cf_geoplugin_db_update')
             ) {
-                ## Create database table for the Cache
-                CFGP_DB_Cache::table_install();
-                ## Create database table for the REST tokens
-                CFGP_REST::table_install();
-                ## Create database table for the SEO redirection if plugin is new
-                CFGP_SEO_Table::table_install();
-                // Update database version
-                update_option(CFGP_NAME . '-db-version', CFGP_DATABASE_VERSION, false);
+                CFGP_Init::install_update_database(true);
 
                 $url = remove_query_arg('cf_geoplugin_db_update');
                 $url = remove_query_arg('cf_geoplugin_nonce', $url);
@@ -114,10 +109,10 @@ if (!class_exists('CFGP_Admin', false)) :
                         esc_html__( 'Donate', 'cf-geoplugin')
                     ),	*/
                     'cfgp_vote' => sprintf(
-                        '<a href="%s" target="_blank" rel="noopener noreferrer" class="cfgeo-plugins-action-vote" title="%s"><span style="color:#ffa000; font-size: 15px; bottom: -1px; position: relative;">&#9733;&#9733;&#9733;&#9733;&#9733;</span> %s</a>',
-                        esc_url('https://wordpress.org/support/plugin/cf-geoplugin/reviews/?filter=5'),
-                        esc_attr__('Give us five if you like!', 'cf-geoplugin'),
-                        esc_html__('5 Stars?', 'cf-geoplugin')
+                        '<a href="%s" target="_blank" rel="noopener noreferrer" class="cfgeo-plugins-action-vote" title="%s"><span style="color:#ffa000; font-size: 15px; bottom: -1px; position: relative;">&#9733;</span> %s</a>',
+                        esc_url('https://wordpress.org/support/plugin/cf-geoplugin/reviews/#new-post'),
+                        esc_attr__('Leave a review', 'cf-geoplugin'),
+                        esc_html__('Review', 'cf-geoplugin')
                     ),
                 ];
 
@@ -145,14 +140,27 @@ if (!class_exists('CFGP_Admin', false)) :
                 'high'
             );
 
+            if (!current_user_can('manage_options') || (CFGP_NETWORK_ADMIN && !current_user_can('manage_network_options'))
+                || !$this->news_enabled(CFGP_NETWORK_ADMIN)) {
+                return;
+            }
+
             wp_add_dashboard_widget(
                 CFGP_NAME . '-dashboard-feed',
                 __('Geo Controller Live News & Info', 'cf-geoplugin'),
                 function () {
-                    add_action('admin_footer', function () { ?>
+                    add_action('admin_footer', function () {
+                        $data = [
+                            'action' => 'cfgp_dashboard_rss_feed',
+                            'nonce' => wp_create_nonce(CFGP_NETWORK_ADMIN ? 'cfgp-live-news-network' : 'cfgp-live-news'),
+                        ];
+                        if (CFGP_NETWORK_ADMIN) {
+                            $data['network'] = '1';
+                        }
+                        ?>
 <script id="cfgp-rss-feed-js" type="text/javascript">
 /* <![CDATA[ */
-(function(jCFGP){$feed=jCFGP('.cfgp-load-dashboard-rss-feed');if($feed.length>0){jCFGP.ajax({url:"<?php echo esc_url(admin_url('/admin-ajax.php')); ?>",method:'post',accept:'text/html',data:{action:'cfgp_dashboard_rss_feed'},cache:true}).done(function(data){$feed.html(data).removeClass('cfgp-load-dashboard-rss-feed');});}}(jQuery||window.jQuery));
+(function(jCFGP){var $feed=jCFGP('.cfgp-load-dashboard-rss-feed');if($feed.length>0){jCFGP.ajax({url:"<?php echo esc_url(admin_url('admin-ajax.php')); ?>",method:'post',accept:'text/html',data:<?php echo wp_json_encode($data); ?>,cache:true}).done(function(data){$feed.html(data).removeClass('cfgp-load-dashboard-rss-feed');});}}(jQuery||window.jQuery));
 /* ]]> */
 </script>
 				<?php }, 99);
@@ -164,8 +172,38 @@ if (!class_exists('CFGP_Admin', false)) :
             );
         }
 
+        public function ajax__news_preference()
+        {
+            $network = is_multisite() && isset($_POST['network']);
+            if (!$this->news_ajax_authorized($network)) {
+                wp_send_json_error(null, 403);
+            }
+            $enabled = isset($_POST['enabled']) && is_string($_POST['enabled'])
+                ? sanitize_key(wp_unslash($_POST['enabled'])) : '';
+            if (!in_array($enabled, ['0', '1'], true)) {
+                wp_send_json_error(null, 400);
+            }
+            if ($network) {
+                // admin-ajax.php runs outside the network admin even for requests from that screen.
+                $options = (array) get_site_option(CFGP_NAME, []);
+                $options['enable_store_news'] = (int) $enabled;
+                update_site_option(CFGP_NAME, $options);
+            } else {
+                CFGP_Options::set('enable_store_news', (int) $enabled);
+            }
+            $saved = $network ? get_site_option(CFGP_NAME) : get_option(CFGP_NAME);
+            if ((int) ($saved['enable_store_news'] ?? 0) !== (int) $enabled) {
+                wp_send_json_error(null, 500);
+            }
+            wp_send_json_success();
+        }
+
         public function ajax__rss_feed()
         {
+            $network = is_multisite() && isset($_POST['network']);
+            if (!$this->news_ajax_authorized($network) || !$this->news_enabled($network)) {
+                wp_die('', '', ['response' => 403]);
+            }
             $RSS = CFGP_DB_Cache::get('cfgp-rss');
 
             if (!empty($RSS)) {
@@ -175,6 +213,10 @@ if (!class_exists('CFGP_Admin', false)) :
                 $RSS  = $DASH_RSS = [];
                 $data = CFGP_U::curl_get(CFGP_STORE . '/wp-json/cfgp/v1/news?posts_per_page=4', '', [], false);
 
+                if (!is_array($data) || !isset($data['posts']) || !is_array($data['posts'])) {
+                    wp_die('', '', ['response' => 502]);
+                }
+
                 if ($data) {
                     $data = (object)$data;
 
@@ -182,7 +224,13 @@ if (!class_exists('CFGP_Admin', false)) :
                         $x = 4;
 
                         foreach ($data->posts as $i => $post) {
-                            $post = (object)$post;
+                            $post = (object) $post;
+                            if (!is_string($post->post_url ?? null) || !is_string($post->post_title ?? null)) {
+                                continue;
+                            }
+                            $post->post_image_medium = is_string($post->post_image_medium ?? null) ? $post->post_image_medium : '';
+                            $post->post_excerpt = is_string($post->post_excerpt ?? null) ? $post->post_excerpt : '';
+                            $post->post_date_gmt = is_string($post->post_date_gmt ?? null) ? $post->post_date_gmt : '';
 
                             $DASH_RSS[] = sprintf('<li><a href="%1$s" target="_blank">%2$s</a></li>', esc_url($post->post_url), esc_html($post->post_title));
 
@@ -207,7 +255,7 @@ if (!class_exists('CFGP_Admin', false)) :
                                         esc_html($post->post_excerpt),
                                         esc_url($post->post_url),
                                         __('Read more at Geo Controller site', 'cf-geoplugin'),
-                                        date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt))
+                                        wp_date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt . ' UTC'))
                                     );*/
 									
 									// New way									
@@ -231,7 +279,7 @@ if (!class_exists('CFGP_Admin', false)) :
                                         esc_html($post->post_excerpt),
                                         esc_url($post->post_url),
                                         __('Read more at Geo Controller site', 'cf-geoplugin'),
-                                        date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt))
+                                        wp_date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt . ' UTC'))
                                     );
                                 }
                             }
@@ -258,6 +306,10 @@ if (!class_exists('CFGP_Admin', false)) :
 
         public function ajax__dashboard_rss_feed()
         {
+            $network = is_multisite() && isset($_POST['network']);
+            if (!$this->news_ajax_authorized($network) || !$this->news_enabled($network)) {
+                wp_die('', '', ['response' => 403]);
+            }
             $DASH_RSS = CFGP_DB_Cache::get('cfgp-dashboard-rss');
 
             if (!empty($DASH_RSS)) {
@@ -305,7 +357,7 @@ if (!class_exists('CFGP_Admin', false)) :
                                         esc_html($post->post_excerpt),
                                         esc_url($post->post_url),
                                         __('Read more at Geo Controller site', 'cf-geoplugin'),
-                                        date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt))
+                                        wp_date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt . ' UTC'))
                                     );*/
 									
 									// New way									
@@ -329,7 +381,7 @@ if (!class_exists('CFGP_Admin', false)) :
                                         esc_html($post->post_excerpt),
                                         esc_url($post->post_url),
                                         __('Read more at Geo Controller site', 'cf-geoplugin'),
-                                        date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt))
+                                        wp_date(CFGP_DATE_FORMAT, strtotime($post->post_date_gmt . ' UTC'))
                                     );
                                 }
                             }
@@ -406,9 +458,8 @@ if (!class_exists('CFGP_Admin', false)) :
             }
 
             $privacy_policy = [
-                __('This site uses the Geo Controller (known as Geo Controller) to display public visitor information based on IP addresses that can then be collected or used for various purposes depending on the settings of the plugin.', 'cf-geoplugin'),
-
-                __('Geo Controller is a Geomarketing tool that allows you to have full geo control of your WordPress. Geo Controller gives you the ability to attach content, geographic information, geo tags, Google Maps to posts, pages, widgets and custom templates by using simple options, shortcodes, PHP code or JavaScript. It also lets you specify a default geographic location for your entire WordPress blog, do SEO redirection, spam protection, WooCommerce control and many more. Geo Controller help you to increase conversion, do better SEO, capture leads on your blog or landing pages.', 'cf-geoplugin'),
+                __('When an administrator connects GeoAPI, enabled location-dependent features may send visitor and server IP addresses, the site hostname, the plugin version, and relevant lookup options to the Geo Controller service. Routine lookups omit administrator email and the WordPress version.', 'cf-geoplugin'),
+                __('If Google Maps is enabled and embedded, visitors’ browsers may also connect directly to Google Maps.', 'cf-geoplugin'),
 
                 sprintf(
                     /* translators: %s: link to the Geo Controller privacy policy. */
@@ -431,7 +482,7 @@ if (!class_exists('CFGP_Admin', false)) :
             $show = false;
 
             if (isset($_GET['post_type'])) {
-                $show = $this->limit_scripts($_GET['post_type']);
+                $show = $this->limit_scripts(sanitize_key(wp_unslash($_GET['post_type'])));
             } // This will also check for taxonomies
 
             if (is_array($menu) && $show) {
@@ -622,11 +673,11 @@ if (!class_exists('CFGP_Admin', false)) :
                     $wp_admin_bar->add_menu([
                         'parent' => CFGP_NAME . '-admin-bar-link',
                         'id'     => CFGP_NAME . '-admin-bar-activate-link',
-                        'title'  => '<span class="cfgp-ab-icon"></span>' . __('Activate Unlimited', 'cf-geoplugin'),
+                        'title'  => '<span class="cfgp-ab-icon"></span>' . __('Connect API Subscription', 'cf-geoplugin'),
                         'href'   => esc_url(CFGP_U::admin_url('admin.php?page=' . CFGP_NAME . '-activate')),
                         'meta'   => [
                             'class' => CFGP_NAME . ' ' . CFGP_NAME . '-admin-bar-activate-link',
-                            'title' => __('Activate Unlimited', 'cf-geoplugin'),
+                            'title' => __('Connect API Subscription', 'cf-geoplugin'),
                         ],
                     ]);
                 }
@@ -685,12 +736,12 @@ if (!class_exists('CFGP_Admin', false)) :
             $url  = '';
 
             if (isset($_GET['taxonomy'])) {
-                $post = sanitize_text_field($_GET['taxonomy']);
+                $post = sanitize_text_field(wp_unslash($_GET['taxonomy']));
             } elseif (isset($_GET['post'])) {
-                $post = get_post(absint(sanitize_text_field($_GET['post'])));
+                $post = get_post(absint(sanitize_text_field(wp_unslash($_GET['post']))));
                 $post = isset($post->post_type) ? $post->post_type : '';
             } elseif (isset($_GET['post_type'])) {
-                $post = sanitize_text_field($_GET['post_type']);
+                $post = sanitize_text_field(wp_unslash($_GET['post_type']));
             }
 
             if (!$this->limit_scripts($post)) {
@@ -754,9 +805,13 @@ if (!class_exists('CFGP_Admin', false)) :
                 wp_enqueue_style(CFGP_NAME . '-menus', CFGP_ASSETS . '/css/style-menus.css', [CFGP_NAME . '-select2'], CFGP_VERSION);
             }
 
-            wp_enqueue_script(CFGP_NAME . '-admin', CFGP_ASSETS . '/js/script-admin.js', ['jquery', CFGP_NAME . '-select2'], CFGP_VERSION, true);
+            $script = '/assets/js/script-admin.js';
+            $revision = is_file(CFGP_ROOT . $script) ? hash_file('sha256', CFGP_ROOT . $script) : false;
+            $version = CFGP_VERSION . '.' . ($revision ? substr($revision, 0, 12) : '1');
+            wp_enqueue_script(CFGP_NAME . '-admin', CFGP_ASSETS . '/js/script-admin.js', ['jquery', CFGP_NAME . '-select2'], $version, true);
             wp_localize_script(CFGP_NAME . '-admin', 'CFGP', [
                 'ajaxurl'  => CFGP_U::admin_url('admin-ajax.php'),
+                'newsAjaxUrl' => admin_url('admin-ajax.php'),
                 'adminurl' => self_admin_url('/'),
                 'label'    => [
                     'upload_csv' => __('Select or Upload CSV file', 'cf-geoplugin'),
@@ -827,6 +882,19 @@ if (!class_exists('CFGP_Admin', false)) :
         /*
          * Limit scripts
          */
+        private function news_ajax_authorized($network)
+        {
+            return current_user_can('manage_options')
+                && (!$network || current_user_can('manage_network_options'))
+                && check_ajax_referer($network ? 'cfgp-live-news-network' : 'cfgp-live-news', 'nonce', false);
+        }
+
+        private function news_enabled($network)
+        {
+            return $network ? !empty(get_site_option(CFGP_NAME, [])['enable_store_news'])
+                : (bool) CFGP_Options::get('enable_store_news', 0);
+        }
+
         public function limit_scripts($page)
         {
             if (strpos($page, 'cf-geoplugin') !== false) {

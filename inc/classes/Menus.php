@@ -11,9 +11,9 @@
  *
  * @version       1.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -57,7 +57,8 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
         ?>
 <div class="cfgp-menu-item-restriction cfgp-menu-item-restriction-<?php echo esc_attr($item_id); ?>" data-id="<?php echo esc_attr($item_id); ?>" style="clear: both;">
 	<p class="cfgp-menu-item cfgp-menu-item-enable-restriction">
-		<label for="edit-menu-item-enable-restriction-<?php echo esc_attr($item_id); ?>">
+		<input type="hidden" name="cfgp_menu_editor[<?php echo esc_attr($item_id); ?>]" value="1">
+            <label for="edit-menu-item-enable-restriction-<?php echo esc_attr($item_id); ?>">
 			<input type="checkbox" id="edit-menu-item-enable-restriction-<?php echo esc_attr($item_id); ?>" name="cfgp_menu_enable_restriction[<?php echo esc_attr($item_id); ?>]" value="1" data-id="<?php echo esc_attr($item_id); ?>" <?php checked(1, $this->get_values($item->object_id, 'enable', null, $item->type)); ?>> <?php esc_html_e('Enable geographic location control', 'cf-geoplugin'); ?>
 		</label>
 	</p>
@@ -98,15 +99,27 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
     public function update__nav_menu_item($menu_id, $menu_item_db_id, $item)
     {
 
-        // Clear cache
+        if (!current_user_can('edit_theme_options')
+            || !wp_verify_nonce(CFGP_U::request_string('update-nav-menu-nonce', ''), 'update-nav_menu')
+            || !isset($_POST['cfgp_menu_editor'][$menu_item_db_id])) {
+            return;
+        }
+
+        $type = $item['menu-item-type'] ?? '';
+        $object_id = absint($item['menu-item-object-id'] ?? 0);
+        if (($type === 'post_type' && !current_user_can('edit_post', $object_id))
+            || ($type === 'taxonomy' && !current_user_can('edit_term', $object_id))) {
+            return;
+        }
+
         $this->menu_options = [];
-        // Set controls
-        $control = CFGP_Options::sanitize([
-            'enable'    => sanitize_text_field($_POST['cfgp_menu_enable_restriction'][$menu_item_db_id] ?? null),
-            'countries' => array_map('sanitize_text_field', ($_POST['cfgp_menu_countries'][$menu_item_db_id] ?? [])),
-            'regions'   => array_map('sanitize_text_field', ($_POST['cfgp_menu_regions'][$menu_item_db_id] ?? [])),
-            'cities'    => array_map('sanitize_text_field', ($_POST['cfgp_menu_cities'][$menu_item_db_id] ?? [])),
-        ]);
+        $control = ['enable' => !empty($_POST['cfgp_menu_enable_restriction'][$menu_item_db_id]) ? '1' : '0'];
+        foreach (['countries', 'regions', 'cities'] as $field) {
+            $values = $_POST['cfgp_menu_' . $field][$menu_item_db_id] ?? [];
+            $control[$field] = is_array($values)
+                ? array_map('sanitize_text_field', array_filter(wp_unslash($values), 'is_string'))
+                : [];
+        }
 
         // Custom links need to be saved as post meta with menu ID
         if (in_array($item['menu-item-type'], ['custom'], true)) {
@@ -552,11 +565,11 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
     public function ajax__geolocate_menu($call_direct_via_function = false)
     {
 
-        if (!wp_verify_nonce(sanitize_text_field($_POST['cf_nonce'] ?? 'nope'), 'cf-geoplugin-create-menus') && !$call_direct_via_function) {
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cf_nonce'] ?? 'nope')), 'cf-geoplugin-create-menus') && !$call_direct_via_function) {
             exit;
         }
 
-        $uid = absint(sanitize_text_field($_POST['uid'] ?? 0));
+        $uid = absint(sanitize_text_field(wp_unslash($_POST['uid'] ?? 0)));
 
         if (!current_user_can('edit_theme_options')) {
 			wp_die(-1, 403);
@@ -565,10 +578,10 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
         $locations = get_registered_nav_menus();
         $countries = CFGP_Library::get_countries();
 
-        $country  = sanitize_text_field($_POST['country'] ?? null);
-        $location = sanitize_text_field($_POST['location'] ?? null);
+        $country  = sanitize_text_field(wp_unslash($_POST['country'] ?? null));
+        $location = sanitize_text_field(wp_unslash($_POST['location'] ?? null));
 
-        if ($country && $location) {
+        if (!$call_direct_via_function && $country && $location) {
             $menu_name = sprintf(
                 /* translators: 1: menu location name, 2: country name. */
                 __('%1$s for %2$s', 'cf-geoplugin'),
@@ -588,8 +601,6 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
                 if (!is_wp_error($nav_menu)) {
                     update_term_meta($nav_menu['term_id'], 'country', $country);
                     update_term_meta($nav_menu['term_id'], 'location', $location);
-                } else {
-                    //	CFGP_U::dump($nav_menu);
                 }
             }
         }
@@ -645,15 +656,13 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
     public function ajax__geolocate_remove_menu()
     {
 
-        $term_id = absint(sanitize_text_field($_POST['term_id'] ?? 0));
+        $term_id = absint(sanitize_text_field(wp_unslash($_POST['term_id'] ?? 0)));
 
-        if (!wp_verify_nonce(sanitize_text_field($_POST['cf_nonce'] ?? 'nope'), 'cf-geoplugin-delete-menus-' . $term_id)) {
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cf_nonce'] ?? 'nope')), 'cf-geoplugin-delete-menus-' . $term_id)) {
             exit;
         }
 
-        $uid = absint(sanitize_text_field($_POST['uid'] ?? 0));
-
-        if (!user_can($uid, 'edit_theme_options')) {
+        if (!current_user_can('edit_theme_options')) {
             wp_die(-1, 403);
         }
 

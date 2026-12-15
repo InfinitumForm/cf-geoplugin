@@ -12,9 +12,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -334,7 +334,7 @@ if (!class_exists('CFGP_SEO', false)) : class CFGP_SEO extends CFGP_Global
 
             if ($fp) {
                 header('Content-Type: text/csv');
-                header('Content-Disposition: attachment; filename="cfgeo_seo_export_'.esc_attr(date('Y-m-d').'_'.CFGP_TIME).'.csv"');
+                header('Content-Disposition: attachment; filename="cfgeo_seo_export_'.esc_attr(gmdate('Y-m-d').'_'.CFGP_TIME).'.csv"');
                 header('Pragma: no-cache');
                 header('Expires: 0');
                 fputcsv($fp, $headers);
@@ -342,6 +342,7 @@ if (!class_exists('CFGP_SEO', false)) : class CFGP_SEO extends CFGP_Global
                 foreach ($result as $row) {
                     fputcsv($fp, $row);
                 }
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the php://output CSV response stream. WP_Filesystem cannot close an HTTP response stream.
                 fclose($fp);
                 exit;
             }

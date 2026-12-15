@@ -13,7 +13,7 @@
  */
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!class_exists('CFGP_Browser', false)) :

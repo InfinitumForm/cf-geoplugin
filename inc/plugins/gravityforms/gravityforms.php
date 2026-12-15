@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 /**
@@ -177,7 +177,7 @@ if (!class_exists('CFGP__Plugin__gravityforms', false)):
                 exit;
             }
 
-            $country_code = sanitize_text_field($_POST['country_code'] ?? '');
+            $country_code = sanitize_text_field(wp_unslash($_POST['country_code'] ?? ''));
 
             if (empty($country_code)) {
                 wp_send_json_error([

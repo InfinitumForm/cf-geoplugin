@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -87,7 +87,7 @@ add_action('cfgp/page/seo_redirection/form/import', function () { global $wpdb; 
 <?php });
 
 add_action('cfgp/page/seo_redirection/import', function () { ?>
-<div class="wrap wrap-cfgp" id="<?php echo esc_attr(sanitize_title($_GET['page'] ?? null)); ?>">
+<div class="wrap wrap-cfgp" id="<?php echo esc_attr(sanitize_title(wp_unslash($_GET['page'] ?? null))); ?>">
 	<h1 class="wp-heading-inline"><i class="cfa cfa-location-arrow"></i> <?php esc_html_e('SEO redirection - Upload CSV file', 'cf-geoplugin');?></h1>
     <hr class="wp-header-end">
     <div id="post">

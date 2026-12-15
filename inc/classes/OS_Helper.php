@@ -1,6 +1,6 @@
 <?php
-// If someone try to called this file directly via URL, abort.
-if (!defined('WPINC')) { die("Don't mess with us."); }
+// Prevent direct access.
+if (!defined('WPINC')) { exit; }
 if (!defined('ABSPATH')) { exit; }
 
 /**

@@ -123,7 +123,7 @@ if ( ! class_exists( 'CFGP_Site_Health', false ) ) {
                         $issues['license_renewal'] = array(
                             'label'       => __( 'Geo Controller license renewal is required', 'cf-geoplugin' ),
                             'status'      => 'recommended',
-                            'description' => __( 'The saved Geo Controller activation is expired, revoked or otherwise marked for renewal. The plugin can fall back to standard lookup limits. Review or renew the existing activation to restore licensed features.', 'cf-geoplugin' ),
+                            'description' => __( 'The saved Geo Controller activation is expired, revoked or otherwise marked for renewal. The plugin can fall back to standard lookup limits. Review or renew the existing activation to restore your subscription’s API allowance.', 'cf-geoplugin' ),
                             'links'       => array( self::link( $license_url, __( 'Review license status', 'cf-geoplugin' ) ) ),
                         );
                     } elseif ( ! $is_lifetime && $expires > time() && $expires <= time() + 14 * DAY_IN_SECONDS ) {
@@ -237,26 +237,6 @@ if ( ! class_exists( 'CFGP_Site_Health', false ) ) {
                     'links'       => array(
                         self::link( $settings_url . '#plugin_support', __( 'Review Geo Controller integration', 'cf-geoplugin' ) ),
                         self::link( admin_url( 'admin.php?page=wc-settings&tab=general' ), __( 'WooCommerce currency settings', 'cf-geoplugin' ) ),
-                    ),
-                );
-            }
-
-            // Payment restrictions are a licensed feature in the actual WooCommerce hook.
-            // A saved rule is not necessarily being applied: the hook requires license level 2.
-            if (
-                $woocommerce_active &&
-                $woocommerce_enabled &&
-                self::woocommerce_has_payment_restrictions() &&
-                CFGP_License::level() < 2 &&
-                ! CFGP_U::dev_mode()
-            ) {
-                $issues['woocommerce_payment_entitlement'] = array(
-                    'label'       => __( 'Geo Controller WooCommerce payment rules need an eligible license', 'cf-geoplugin' ),
-                    'status'      => 'critical',
-                    'description' => __( 'Country-based payment gateway restrictions are configured, but Geo Controller enables their WooCommerce enforcement only with a license of the required level. The saved restrictions may therefore not be applied at checkout. Review the license and verify the available payment methods in a real checkout test.', 'cf-geoplugin' ),
-                    'links'       => array(
-                        self::link( $license_url, __( 'Review license eligibility', 'cf-geoplugin' ) ),
-                        self::link( admin_url( 'admin.php?page=wc-settings&tab=cf_geoplugin_payment_restriction' ), __( 'Review payment restrictions', 'cf-geoplugin' ) ),
                     ),
                 );
             }
@@ -428,23 +408,6 @@ if ( ! class_exists( 'CFGP_Site_Health', false ) ) {
                 }
             }
 
-            // 7. The optional emergency HTTP fallback really is unencrypted.
-            if (
-                defined( 'CFGP_EMERGENCY_HTTP_FALLBACK' ) &&
-                true === CFGP_EMERGENCY_HTTP_FALLBACK &&
-                ( CFGP_Options::get( 'enable_defender', 0 ) || CFGP_Options::get( 'block_tor_network', 0 ) )
-            ) {
-                $issues['insecure_fallback'] = array(
-                    'label'       => __( 'Geo Controller emergency unencrypted HTTP fallback is enabled', 'cf-geoplugin' ),
-                    'status'      => 'recommended',
-                    'description' => __( 'The emergency Defender geolocation fallback may send a limited geolocation request over unencrypted HTTP after HTTPS endpoints fail. Disable CFGP_EMERGENCY_HTTP_FALLBACK unless this exceptional risk is explicitly required.', 'cf-geoplugin' ),
-                    'links'       => array(
-                        self::link( $debug_url, __( 'Review connection diagnostics', 'cf-geoplugin' ) ),
-                        self::link( $help_url, __( 'Professional network assistance (optional)', 'cf-geoplugin' ), true ),
-                    ),
-                );
-            }
-
             // 8. Nonpositive HTTP timeouts prevent reasonable API operation.
             $timeout = CFGP_Options::get( 'timeout', 5 );
 
@@ -538,15 +501,11 @@ if ( ! class_exists( 'CFGP_Site_Health', false ) ) {
 
                 $payment_rules = self::woocommerce_has_payment_restrictions();
 
-                if (
-                    $payment_rules &&
-                    ( CFGP_License::level() >= 2 || ( class_exists( 'CFGP_U', false ) && CFGP_U::dev_mode() ) ) &&
-                    ! isset( $issues['woocommerce_payment_entitlement'] )
-                ) {
+                if ($payment_rules) {
                     $passed['woocommerce_payment_healthy'] = array(
-                        'label'       => __( 'Geo Controller payment rules meet the local license requirement', 'cf-geoplugin' ),
+                        'label'       => __( 'Geo Controller payment rules are configured', 'cf-geoplugin' ),
                         'status'      => 'good',
-                        'description' => __( 'Country-based payment rules are configured and the current local entitlement meets the WooCommerce enforcement requirement. Checkout behavior has not been tested remotely.', 'cf-geoplugin' ),
+                        'description' => __( 'Country-based payment rules use the available customer or cached location. WooCommerce keeps its standard payment methods when the required location cannot be determined.', 'cf-geoplugin' ),
                         'links'       => array(),
                     );
                 }
@@ -609,18 +568,6 @@ if ( ! class_exists( 'CFGP_Site_Health', false ) ) {
                     'label'       => __( 'Geo Controller Redis prerequisites are present', 'cf-geoplugin' ),
                     'status'      => 'good',
                     'description' => __( 'Experimental Redis caching is selected, the Redis PHP extension is loaded and WordPress reports an external object cache. Redis connectivity is not verified by this check.', 'cf-geoplugin' ),
-                    'links'       => array(),
-                );
-            }
-
-            if (
-                ( CFGP_Options::get( 'enable_defender', 0 ) || CFGP_Options::get( 'block_tor_network', 0 ) ) &&
-                ! ( defined( 'CFGP_EMERGENCY_HTTP_FALLBACK' ) && true === CFGP_EMERGENCY_HTTP_FALLBACK )
-            ) {
-                $passed['http_fallback_healthy'] = array(
-                    'label'       => __( 'Geo Controller insecure emergency fallback is disabled', 'cf-geoplugin' ),
-                    'status'      => 'good',
-                    'description' => __( 'The optional unencrypted emergency HTTP fallback is not enabled for Geo Controller Defender or Tor-related checks.', 'cf-geoplugin' ),
                     'links'       => array(),
                 );
             }

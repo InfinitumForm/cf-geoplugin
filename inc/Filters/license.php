@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -71,7 +71,7 @@ add_action('cfgp/page/license/content', function () {
     if (CFGP_U::api('available_lookup') != 'lifetime') :
         if (CFGP_License::requires_renewal()) :
             ?>
-            <p><?php esc_html_e('Your existing activation has been preserved. Renew the same license in your Geo Controller account to restore licensed features.', 'cf-geoplugin'); ?></p>
+            <p><?php esc_html_e('Your existing activation has been preserved. Renew the same license in your Geo Controller account to restore your API service allowance.', 'cf-geoplugin'); ?></p>
             <?php if (CFGP_License::get('url')) : ?>
                 <p><a class="button button-primary" href="<?php echo esc_url(CFGP_License::get('url')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Renew License', 'cf-geoplugin'); ?></a></p>
             <?php endif; ?>
@@ -160,7 +160,7 @@ add_action('cfgp/page/license/content', function () {
 
 <?php if (CFGP_License::has_activation()) : ?>
 <div class="cfgp-license-disconnect">
-	<button type="button" class="button button-secondary cfgp-disconnect-license-open" data-confirm="<?php esc_attr_e('Are you sure you want to disconnect your license? Licensed features will become unavailable on this website.', 'cf-geoplugin'); ?>"><?php esc_html_e('Disconnect License', 'cf-geoplugin'); ?></button>
+	<button type="button" class="button button-secondary cfgp-disconnect-license-open" data-confirm="<?php esc_attr_e('Are you sure you want to disconnect your license? Your website will use the standard API allowance.', 'cf-geoplugin'); ?>"><?php esc_html_e('Disconnect API Subscription', 'cf-geoplugin'); ?></button>
 </div>
 <div class="cfgp-license-disconnect-modal" hidden aria-hidden="true">
 	<div class="cfgp-license-disconnect-dialog" role="dialog" aria-modal="true" aria-labelledby="cfgp-license-disconnect-title" tabindex="-1">
@@ -171,7 +171,7 @@ add_action('cfgp/page/license/content', function () {
 			<input type="hidden" name="nonce" value="<?php echo esc_attr(wp_create_nonce(CFGP_NAME . '-disconnect-license')); ?>">
 			<p class="cfgp-license-disconnect-actions">
 				<button type="button" class="button cfgp-license-disconnect-cancel"><?php esc_html_e('Cancel', 'cf-geoplugin'); ?></button>
-				<button type="submit" class="button button-primary cfgp-license-disconnect-submit" disabled><?php esc_html_e('Disconnect License', 'cf-geoplugin'); ?></button>
+				<button type="submit" class="button button-primary cfgp-license-disconnect-submit" disabled><?php esc_html_e('Disconnect API Subscription', 'cf-geoplugin'); ?></button>
 			</p>
 		</form>
 	</div>
@@ -201,7 +201,7 @@ add_action('cfgp/page/license/sidebar', function () {
     	<?php if (CFGP_License::activated()) : ?>
 			<p><?php echo wp_kses_post(sprintf(
 				/* translators: 1: license expiration date, 2: link to the Geo Controller account page. */
-				__('Thank you for using an unlimited license. Your license is active until %1$s. We recommend extending your license before that date. After the expiration date, the plugin will be limited.<br><br>To review or deactivate your license, please visit your %2$s.', 'cf-geoplugin'),
+				__('Your GeoAPI subscription expiration: %1$s. When a time-limited subscription expires, GeoAPI determines the applicable lookup allowance and service entitlements.<br><br>To review or deactivate your subscription, please visit your %2$s.', 'cf-geoplugin'),
 				'<strong>' . (CFGP_License::get('expire') == 0 ? esc_html__('never', 'cf-geoplugin') : CFGP_License::expire_date()) . '</strong>',
 				'<a href="' . esc_url(CFGP_License::get('url')) . '" target="_blank">' . esc_html__('Geo Controller account', 'cf-geoplugin') . '</a>'
 			)); ?></p>
@@ -218,7 +218,7 @@ add_action('cfgp/page/license/sidebar', function () {
 			<?php if (CFGP_License::expire_date()) : ?>
 				<p><strong><?php esc_html_e('Expiration:', 'cf-geoplugin'); ?></strong> <?php echo esc_html(CFGP_License::expire_date()); ?></p>
 			<?php endif; ?>
-			<p><?php esc_html_e('Geo Controller is currently using the standard daily lookup limit. Your existing activation has been preserved.', 'cf-geoplugin'); ?></p>
+			<p><?php esc_html_e('Your GeoAPI subscription has expired. The applicable lookup allowance and service entitlements are determined by GeoAPI. Your existing activation has been preserved.', 'cf-geoplugin'); ?></p>
 			<?php if (CFGP_License::get('url')) : ?>
 				<p><a class="button button-primary" href="<?php echo esc_url(CFGP_License::get('url')); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Renew License', 'cf-geoplugin'); ?></a></p>
 			<?php endif; ?>
@@ -226,12 +226,12 @@ add_action('cfgp/page/license/sidebar', function () {
 		<?php elseif (CFGP_U::api('available_lookup') === 'unlimited') : ?>
 			<p style="font-weight:600;"><?php esc_html_e('An update error occurred, and your license was not recorded on your server.', 'cf-geoplugin'); ?></p>
 			<p><?php esc_html_e('Don’t worry, our API recognized the issue and continues to provide all necessary information without restrictions.', 'cf-geoplugin'); ?></p>
-			<p><?php esc_html_e('However, for the plugin to function properly, please re-enter your license key and activate the plugin to unlock all internal features.', 'cf-geoplugin'); ?></p>
+			<p><?php esc_html_e('Reconnect your subscription to restore its GeoAPI allowance.', 'cf-geoplugin'); ?></p>
 
 		<?php else: ?>
 			<p><?php echo wp_kses_post(sprintf(
 				/* translators: 1: daily lookup limit, 2: remaining lookups today, 3: link to documentation about unlimited lookups. */
-				__('You are currently using the free version of the plugin, which has a limited number of lookups. Each free version is limited to %1$s lookups per day, and you have only %2$s lookups left for today. To unlock unlimited lookups, please enter your license key. If you are unsure what this means, read %3$s.', 'cf-geoplugin'),
+				__('GeoAPI offers a standard allowance of %1$s daily lookups. The service currently reports %2$s lookups remaining today. Enter an existing subscription key to connect its service allowance, or read %3$s for details.', 'cf-geoplugin'),
 				'<strong>' . esc_html(CFGP_LIMIT) . '</strong>',
 				'<strong>' . esc_html(CFGP_U::api('available_lookup')) . '</strong>',
 				'<strong><a href="https://wpgeocontroller.com/documentation/quick-start/what-do-i-get-from-unlimited-license" target="_blank">' . __('this article', 'cf-geoplugin') . '</a></strong>'

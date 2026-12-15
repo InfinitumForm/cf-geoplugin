@@ -3,6 +3,8 @@
 /**
  * Main API class
  *
+ * Project owner and publisher: INFINITUM FORM.
+ *
  * @link          http://infinitumform.com/
  * @since         8.0.0
  *
@@ -12,9 +14,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -24,13 +26,9 @@ if (!defined('ABSPATH')) {
 if (!class_exists('CFGP_API', false)) :
     class CFGP_API extends CFGP_Global
     {
-        private $host;
         public function __construct($dry_run = false)
         {
             try {
-                // Set host
-                $this->host = CFGP_U::get_host(true);
-
                 if ($dry_run !== true) {
                     // Collect geo data
                     $return = $this->get();
@@ -74,40 +72,20 @@ if (!class_exists('CFGP_API', false)) :
          */
         public static function cache_key($ip, $property = [])
         {
-            // Keep property
-            $property = shortcode_atts([
-                'dns' => CFGP_Options::get('enable_dns_lookup'),
-            ], $property);
-
-            // Start building key
-            $ip_slug = str_replace(['.', ':'], '_', $ip);
-
-            // DNS check
-            if ($property['dns']) {
-                $ip_slug = $ip_slug . '_dns';
-            }
-
-            // Spam check
-            $spam_check = ((
-                CFGP_Options::get('enable_spam_ip', 0)
-                && CFGP_Options::get('enable_defender', 0)
-                && CFGP_License::level(CFGP_Options::get('license_sku')) > 0
-            ) ? 'true' : 'false');
-
-            if ($spam_check) {
-                $ip_slug = $ip_slug . '_spam_check';
-            }
-
-            // Hash
-            $ip_slug = CFGP_U::hash($ip_slug);
-
-            // Return
-            return $ip_slug;
+            $spam_enabled = CFGP_Options::get('enable_spam_ip', 0) && CFGP_Options::get('enable_defender', 0);
+            return self::cache_key_variant($ip, $property, $spam_enabled ? '_spam_check_v2' : '');
         }
 
-        private function renewal_domain()
+        private static function cache_key_variant($ip, $property, $suffix)
         {
-            $domain = strtolower(trim((string)$this->host));
+            $property = shortcode_atts(['dns' => CFGP_Options::get('enable_dns_lookup')], $property);
+            $ip_slug = str_replace(['.', ':'], '_', $ip);
+            return CFGP_U::hash($ip_slug . (empty($property['dns']) ? '' : '_dns') . $suffix);
+        }
+
+        private function renewal_domain($host)
+        {
+            $domain = strtolower(trim((string)$host));
             $domain = preg_replace('~^https?://~i', '', $domain);
             $domain = preg_replace('~^www\.~i', '', $domain);
             $domain = preg_replace('~/.*$~', '', $domain);
@@ -116,7 +94,7 @@ if (!class_exists('CFGP_API', false)) :
             return rtrim($domain, '.');
         }
 
-        private function renewal_request_params()
+        private function renewal_request_params($host)
         {
             $mode = $this->renewal_mode();
             if ($mode === 'off') {
@@ -127,17 +105,18 @@ if (!class_exists('CFGP_API', false)) :
             $license       = CFGP_License::get();
             $activation_id = (string)($license['id'] ?? '');
             $license_key   = (string)($license['key'] ?? '');
-            $domain        = $this->renewal_domain();
+            $domain        = $this->renewal_domain($host);
             if (
                 !preg_match('/^\d+$/', $activation_id)
                 || empty($license_key)
                 || empty($domain)
-                || !hash_equals($domain, (string)$this->host)
+                || (!empty($license['domain']) && $license['domain'] !== $host)
+                || !hash_equals($domain, (string)$host)
             ) {
                 $this->renewal_debug('request_skipped', [
                     'mode' => $mode,
                     'reason' => 'missing_or_noncanonical_identity',
-                    'endpoint_host' => $this->host,
+                    'endpoint_host' => $host,
                     'local_license_present' => !empty($license_key),
                     'activation_id_present' => $activation_id !== '',
                     'fingerprint_prepared' => false,
@@ -147,14 +126,14 @@ if (!class_exists('CFGP_API', false)) :
                 return [];
             }
 
-            $fingerprint = hash('sha256', $license_key . '|' . $this->host);
-            $attempt_key = 'cfgp-license-renewal-attempt-' . $mode . '-' . hash('sha256', $activation_id . '|' . $this->host);
-            if (CFGP_DB_Cache::get($attempt_key)) {
+            $fingerprint = hash('sha256', $license_key . '|' . $host);
+            $attempt_key = 'cfgp-license-renewal-attempt-' . $mode . '-' . hash('sha256', $activation_id . '|' . $host);
+            if (CFGP_DB_Cache::get_geolocation($attempt_key)) {
                 $this->renewal_debug('attempt_throttled', [
                     'mode' => $mode,
                     'activation_id' => $activation_id,
                     'fingerprint' => $fingerprint,
-                    'endpoint_host' => $this->host,
+                    'endpoint_host' => $host,
                     'local_license_present' => true,
                     'activation_id_present' => true,
                     'fingerprint_prepared' => true,
@@ -165,13 +144,11 @@ if (!class_exists('CFGP_API', false)) :
                 return [];
             }
 
-            // A cache failure must not turn an expired local date into a hard block.
-            CFGP_DB_Cache::set($attempt_key, 1, 6 * HOUR_IN_SECONDS);
             $this->renewal_debug('request_generated', [
                 'mode' => $mode,
                 'activation_id' => $activation_id,
                 'fingerprint' => $fingerprint,
-                'endpoint_host' => $this->host,
+                'endpoint_host' => $host,
                 'local_license_present' => true,
                 'activation_id_present' => true,
                 'fingerprint_prepared' => true,
@@ -183,6 +160,7 @@ if (!class_exists('CFGP_API', false)) :
             return [
                 'activation_id' => $activation_id,
                 'fingerprint'   => $fingerprint,
+                'attempt_key'   => $attempt_key,
             ];
         }
 
@@ -198,11 +176,6 @@ if (!class_exists('CFGP_API', false)) :
                 if (isset($context[$field])) {
                     $fields[] = $field . '=' . (is_bool($context[$field]) ? ($context[$field] ? 'true' : 'false') : (string)$context[$field]);
                 }
-            }
-
-            if (!empty($context['fingerprint'])) {
-                $fingerprint = (string)$context['fingerprint'];
-                $fields[] = 'fingerprint=' . substr($fingerprint, 0, 8) . '…' . substr($fingerprint, -4);
             }
 
             error_log('cfgp renewal ' . $event . (empty($fields) ? '' : ' ' . implode(' ', $fields)));
@@ -233,7 +206,7 @@ if (!class_exists('CFGP_API', false)) :
             return $headers;
         }
 
-        private function sync_license_renewal($response)
+        private function sync_license_renewal($response, $host)
         {
             if ($this->renewal_mode() !== 'active' || empty($response['license_renewal']) || !is_array($response['license_renewal'])) {
                 return;
@@ -269,6 +242,7 @@ if (!class_exists('CFGP_API', false)) :
             }
 
             CFGP_License::set([
+                'domain'      => $host,
                 'expire'      => (int)$renewal['expire'],
                 'expire_date' => (string)($renewal['expire_date'] ?? ''),
                 'expired'     => ($status === 'active' && $has_expired === 0 ? 0 : 1),
@@ -304,6 +278,10 @@ if (!class_exists('CFGP_API', false)) :
                 return $default_fields;
             }
 
+            if (!empty($property['report_errors']) && empty($property['ip'])) {
+                return ['error' => true, 'code' => 'invalid_ip', 'status' => 400];
+            }
+
             // DNS control
             $check_dns = ($property['dns'] ?? CFGP_Options::get('enable_dns_lookup'));
 
@@ -311,8 +289,7 @@ if (!class_exists('CFGP_API', false)) :
             $spam_check = ((
                 CFGP_Options::get('enable_spam_ip', 0)
                 && CFGP_Options::get('enable_defender', 0)
-                && CFGP_License::level(CFGP_Options::get('license_sku')) > 0
-            ) ? 'true' : 'false');
+            ));
 
             // Get base currency
             if (isset($property['base_currency']) && $property['base_currency']) {
@@ -323,208 +300,138 @@ if (!class_exists('CFGP_API', false)) :
                 $base_currency = CFGP_Options::get('base_currency', 'USD');
             }
 
-            // Default returns
-            $return = [];
+            $host = CFGP_U::api_site_host();
+            $url = CFGP_Defaults::API[(CFGP_Options::get('enable_ssl', 0) ? 'ssl_' : '') . 'main'];
+            $license = CFGP_License::get();
+            $legacy_license_key = get_option('cf_geo_defender_api_key');
+            $scope = hash('sha256', serialize([
+                $host, $url, CFGP_VERSION, CFGP_U::api_request_method('/v3'),
+                !defined('CFGP_API_INSTALLATION_AUTH') || CFGP_API_INSTALLATION_AUTH,
+                $license['id'] ?? '', $license['domain'] ?? '', $license['key'] ?? '',
+                $license['expire'] ?? 0, $license['status'] ?? false, $license['expired'] ?? false,
+                $license['sku'] ?? '', $legacy_license_key,
+            ]));
+            $state = CFGP_API_State::read($scope);
+            $cache_key = 'cfgp-api-' . self::cache_key($ip, $property);
+            $balance_key = 'cfgp-api-balance-' . $scope;
+            $cached = CFGP_DB_Cache::get_geolocation($cache_key);
+            if (!$cached && !$spam_check) {
+                // 9.0.9 used one cache key for both spam settings. Only reuse its geographic fields.
+                $legacy_cache_key = 'cfgp-api-' . self::cache_key_variant($ip, $property, '_spam_check');
+                $legacy = CFGP_DB_Cache::get_geolocation($legacy_cache_key);
+                if (is_array($legacy) && ($legacy['ip'] ?? null) === $ip && empty($legacy['error'])) {
+                    $cached = array_intersect_key($legacy, CFGP_Defaults::API_RETURN);
+                    unset($cached['is_spam'], $cached['request_url']);
+                }
+            }
+            $return = $cached ? $this->cached_response($cached, $balance_key, $state) : [];
+            $ticket = '';
 
-            // Hash IP slug
-            $ip_slug = self::cache_key($ip, $property);
-            // Renewal identity is independently throttled, so a fresh
-            // entitlement check is not indefinitely hidden by geodata cache.
-            $renewal_request = $this->renewal_request_params();
+            if (!CFGP_U::service_connected()) {
+                if (!$cached && !empty($property['report_errors'])) {
+                    return ['error' => true, 'code' => 'geoapi_disconnected', 'status' => 503];
+                }
+            } elseif (empty($state['retry']) || $state['retry'] <= time()) {
+                $renewal = $this->renewal_request_params($host);
+                if (!$cached || $renewal) {
+                    $lock = CFGP_API_State::lock($state ? 'probe' : ($renewal ? 'renewal' : $cache_key));
+                    if ($lock) {
+                        try {
+                            if ($state) {
+                                $state = CFGP_API_State::read($scope, true);
+                            } else {
+                                if ($renewal && CFGP_DB_Cache::get_geolocation($renewal['attempt_key'])) {
+                                    $renewal = [];
+                                }
+                            }
+                            if (!$cached && !$renewal && ($updated_cache = CFGP_DB_Cache::get_geolocation($cache_key))) {
+                                $cached = $updated_cache;
+                                $return = $this->cached_response($cached, $balance_key, $state);
+                            }
+                            if ((!$cached || $renewal) && ($state['retry'] ?? 0) <= time()) {
+                                $params = [
+                                    'ip'           => $ip,
+                                    'server_ip'    => CFGP_IP::server(),
+                                    'timestamp'    => CFGP_TIME,
+                                    'referer'      => $host,
+                                    'license'      => $legacy_license_key,
+                                    'base_convert' => $base_currency,
+                                    'dns'          => $check_dns ? 'true' : 'false',
+                                    'version'      => CFGP_VERSION,
+                                    'spam_check'   => $spam_check ? 'true' : 'false',
+                                ];
+                                $result = $this->remote_lookup($url, $params, $renewal, $license);
+                                $ticket = $result['ticket'];
+                                $body = $result['body'];
+                                $failure = CFGP_API_State::failure($result['http'], $body);
+                                $balance = $body['available_lookup'] ?? null;
+                                $exhausted = empty($body['error']) && is_numeric($balance) && (int)$balance === 0;
+                                if ($failure || $exhausted) {
+                                    CFGP_API_State::record($scope, $state, $failure ?: 'quota', $result);
+                                } elseif ($state && $body && empty($body['error']) && $result['http'] < 300) {
+                                    CFGP_API_State::clear($scope);
+                                }
 
-            if ($transient = CFGP_DB_Cache::get("cfgp-api-{$ip_slug}")) {
-                $return = $transient;
+                                if (!$cached && !empty($property['report_errors']) && empty($body['error'])
+                                    && ($failure || $result['http'] >= 400)) {
+                                    return ['error' => true, 'status' => $result['http'] >= 400 ? $result['http'] : 503];
+                                }
 
-                $client_date = new DateTimeImmutable(
-                    date('c', CFGP_TIME),
-                    new DateTimeZone(date_default_timezone_get())
-                );
+                                if ($body) {
+                                    $response = apply_filters('cfgp/api/get/geodata', array_merge($default_fields, $body), $body, $default_fields);
+                                    $this->sync_license_renewal($response, $host);
+                                    unset($response['license_renewal']);
 
-                if (isset($return['timezone']) && $return['timezone'] !== date_default_timezone_get()) {
-                    if (in_array($return['timezone'], DateTimeZone::listIdentifiers(), true)) {
-                        $new_client_date = $client_date->setTimeZone(new DateTimeZone($return['timezone']));
-                    } else {
-                        $new_client_date    = $client_date->setTimeZone(new DateTimeZone('UTC'));
-                        $return['timezone'] = 'UTC';
+                                    if (!empty($response['error'])) {
+                                        if ($result['http'] >= 400 && $result['http'] <= 599) {
+                                            $response['status'] = $result['http'];
+                                        }
+                                        if (!$cached) {
+                                            return $response;
+                                        }
+                                        if ($failure === 'quota') {
+                                            $return['available_lookup'] = 0;
+                                        }
+                                    } elseif (!$failure && $result['http'] >= 200 && $result['http'] < 300) {
+                                        $return = $this->format_response($response);
+                                        $this->store_balance($balance_key, $balance);
+
+                                        if (CFGP_U::dev_mode()) {
+                                            $return['request_url'] = esc_url($url);
+                                        }
+                                        CFGP_DB_Cache::set_geolocation($cache_key, $return, MINUTE_IN_SECONDS * CFGP_SESSION);
+                                    }
+                                }
+                            }
+                        } finally {
+                            CFGP_API_State::unlock($lock);
+                            if ($ticket) {
+                                CFGP_API_Installation::enroll($host, $url, $ticket);
+                            }
+                        }
                     }
-
-                    $return['timestamp_readable'] = $new_client_date->format('c');
-                    $return['timestamp']          = strtotime($return['timestamp_readable'] ?? '');
-                    $return['current_date']       = $new_client_date->format('F j, Y');
-                    $return['current_time']       = $new_client_date->format('H:i:s');
-                } else {
-                    $return['timestamp_readable'] = $client_date->format('c');
-                    $return['timestamp']          = strtotime($return['timestamp_readable'] ?? '');
-                    $return['current_date']       = $client_date->format('F j, Y');
-                    $return['current_time']       = $client_date->format('H:i:s');
                 }
-
-                if (($lookup = CFGP_DB_Cache::get('cfgp-api-available-lookup-' . $this->host))) {
-                    $return['available_lookup'] = $lookup;
-                }
-
-                // Calculate runtime
-                $runtime = (floatval(microtime()) - floatval(CFGP_START_RUNTIME));
-
-                if ($runtime < 0) {
-                    $runtime = -$runtime;
-                }
-
-                $return['runtime'] = $runtime;
+            } elseif (!$cached && ($state['reason'] ?? '') === 'quota') {
+                return array_merge($default_fields, [
+                    'error'            => true,
+                    'code'             => 'limited',
+                    'message'          => did_action('after_setup_theme') ? __('The daily geolocation lookup limit has been reached.', 'cf-geoplugin') : 'The daily geolocation lookup limit has been reached.',
+                    'status'           => $state['http_status'] ?? 402,
+                    'limited'          => 1,
+                    'available_lookup' => 0,
+                ]);
+            } elseif (!$cached && ($state['reason'] ?? '') === 'version') {
+                return array_merge($default_fields, [
+                    'error'   => true,
+                    'code'    => 'no_support',
+                    'message' => did_action('after_setup_theme') ? __('This version of Geo Controller is unsupported by the API.', 'cf-geoplugin') : 'This version of Geo Controller is unsupported by the API.',
+                    'status'  => $state['http_status'] ?? 505,
+                ]);
             }
 
-            // Get new data
-            if (empty($return) || !empty($renewal_request)) {
-                // Build query
-                $request_pharams = apply_filters('cfgp/api/get/curl/pharams', [
-                    'ip'           => $ip,
-                    'server_ip'    => CFGP_IP::server(),
-                    'timestamp'    => CFGP_TIME,
-                    'referer'      => $this->host,
-                    'email'        => get_bloginfo('admin_email'),
-                    'license'      => get_option('cf_geo_defender_api_key'), // we need to keep in track some old activation keys
-                    'base_convert' => $base_currency,
-                    'dns'          => ($check_dns/* && CFGP_License::level() >= 1*/ ? 'true' : 'false'),
-                    'version'      => CFGP_VERSION,
-                    'wp_version'   => get_bloginfo('version'),
-                    'spam_check'   => $spam_check,
-                ]);
-                // Build URL
-                $request_url = CFGP_Defaults::API[(CFGP_Options::get('enable_ssl', 0) ? 'ssl_' : '') . 'main'];
-                // Fetch new informations
-                if (!empty($renewal_request)) {
-                    $this->renewal_debug('http_sent', [
-                        'mode' => $this->renewal_mode(),
-                        'activation_id' => $renewal_request['activation_id'],
-                        'fingerprint' => $renewal_request['fingerprint'],
-                    ]);
-                }
-                $headers = $this->renewal_request_headers($renewal_request);
-                $transport = [];
-                if (
-                    strpos($request_url, 'https://api.wpgeocontroller.com/') === 0
-                    && in_array($this->host, ['localhost', '::1'], true)
-                    && defined('CFGP_DEVELOPER_AUTHORIZATION')
-                    && is_string(CFGP_DEVELOPER_AUTHORIZATION)
-                    && trim(CFGP_DEVELOPER_AUTHORIZATION) !== ''
-                ) {
-                    $headers['Accept'] = 'application/json';
-                    $headers['X-CFGP-Developer-Authorization'] = trim(CFGP_DEVELOPER_AUTHORIZATION);
-                    $transport = ['sslverify' => true, 'redirection' => 0];
-                }
-                $response = CFGP_U::api_request($request_url, $request_pharams, $headers, $transport);
-                if (!empty($renewal_request)) {
-                    $this->renewal_debug('response_received', ['mode' => $this->renewal_mode()]);
-                }
-
-                // Fallback to return by IP
-                if (!$response) {
-                    $response = CFGP_U::api_request(
-                        CFGP_Defaults::falback_api_endpoints($request_url),
-                        $request_pharams,
-                        $this->renewal_request_headers($renewal_request)
-                    );
-                }
-
-                // Defender may use the explicitly enabled emergency HTTP endpoint
-                // only after all HTTPS geolocation requests have failed.
-                if (!$response) {
-                    $response = $this->defender_emergency_http_request($request_url, $request_pharams);
-                }
-
-                // Fix data and save to cache
-                    if (!empty($response)) {
-                        // Convert and merge
-                        $response = apply_filters(
-                        'cfgp/api/get/geodata',
-                        array_merge($default_fields, $response),
-                        $response,
-                            $default_fields
-                        );
-
-                        // Synchronize the internal renewal payload before the
-                        // generic response formatter converts nested arrays.
-                        $this->sync_license_renewal($response);
-                        unset($response['license_renewal']);
-
-                        // If there is a error, display it
-                        if (($response['error'] ?? '') === true) {
-                        return $response;
-                    }
-
-                    // Fix proxy
-                    if (empty($response['proxy'])) {
-                        $response['is_proxy'] = (CFGP_IP::is_proxy() ? 1 : 0);
-                    }
-
-                    // Is localhost
-                    $response['is_local_server'] = ($response['is_local_server'] ? 1 : 0);
-
-                    // Is is spam
-                    $response['is_spam'] = ($response['is_spam'] ? 1 : 0);
-
-                    // Is is tor
-                    $response['is_tor'] = ($response['is_tor'] ? 1 : 0);
-
-                    // Is is mobile
-                    $response['is_mobile'] = ($response['is_mobile'] ? 1 : 0);
-
-                    // Is is vat
-                    $response['is_vat'] = ($response['is_vat'] ? 1 : 0);
-
-                    // Is is EU
-                    $response['is_eu'] = ($response['is_eu'] ? 1 : 0);
-
-                    // Is is limited
-                    $response['limited'] = ($response['limited'] ? 1 : 0);
-
-                    // Escaping strings
-                    foreach ($response as $key => $value) {
-                        if (in_array($key, ['credit','error_message'], true)) {
-                            $response[$key] = wp_kses_post($value ?? '');
-                        } elseif (absint($value) == $value || floatval($value) == $value) {
-                            $response[$key] = esc_attr($value);
-                        } else {
-                            $response[$key] = esc_html($value);
-                        }
-						
-						if (is_numeric($value)) {
-							$response[$key] = strpos((string)$value, '.') !== false ? floatval($value) : intval($value);
-						}
-                    }
-
-                    // Reassign
-                    $return = $response;
-
-                    // Save lookup to session
-                    if (is_numeric($return['available_lookup']) && $return['available_lookup'] <= CFGP_LIMIT) {
-                        CFGP_DB_Cache::set('cfgp-api-available-lookup-' . $this->host, $return['available_lookup'], (DAY_IN_SECONDS * 2));
-                    } elseif (
-                        ($return['available_lookup'] == 'unlimited' || $return['available_lookup'] == 'lifetime')
-                        && CFGP_DB_Cache::get('cfgp-api-available-lookup-' . $this->host)
-                    ) {
-                        CFGP_DB_Cache::delete('cfgp-api-available-lookup-' . $this->host);
-                    }
-
-                    // Development info
-                    if (CFGP_U::dev_mode()) {
-                        $return['request_url'] = esc_url($request_url);
-                    }
-
-                    // Save to session
-                    CFGP_DB_Cache::set("cfgp-api-{$ip_slug}", $return, (MINUTE_IN_SECONDS * CFGP_SESSION));
-
-                    // Calculate runtime
-                    if (empty($response['runtime'])) {
-                        $runtime = (floatval(microtime()) - floatval(CFGP_START_RUNTIME));
-
-                        if ($runtime < 0) {
-                            $runtime = -$runtime;
-                        }
-
-                        $response['runtime'] = round($runtime, 6);
-                    }
-                }
+            if (!$return && !empty($property['report_errors'])) {
+                $statuses = ['rate' => 429, 'authentication' => 401];
+                return ['error' => true, 'status' => $state['http_status'] ?? $statuses[$state['reason'] ?? ''] ?? 503];
             }
 
             // Append browser data after cache
@@ -539,78 +446,179 @@ if (!class_exists('CFGP_API', false)) :
             return apply_filters('cfgp/api/render/response', $return);
         }
 
-        /**
-         * Use the opt-in, unauthenticated Defender geolocation fallback.
-         *
-         * HTTP responses can be intercepted or modified. Sensitive request fields,
-         * renewal headers, and renewal response data must never cross this path.
-         *
-         * @param string $request_url    Primary HTTPS geolocation endpoint.
-         * @param array  $request_params Existing geolocation request parameters.
-         * @return array|false
-         */
-        private function defender_emergency_http_request($request_url, $request_params)
+        private function store_balance($key, $balance)
         {
-            if (
-                !defined('CFGP_EMERGENCY_HTTP_FALLBACK')
-                || CFGP_EMERGENCY_HTTP_FALLBACK !== true
-                || (
-                    !CFGP_Options::get('enable_defender', 0)
-                    && !CFGP_Options::get('block_tor_network', 0)
-                )
-            ) {
-                return false;
+            if (is_numeric($balance)) {
+                CFGP_DB_Cache::set_geolocation($key, ['remaining' => $balance], DAY_IN_SECONDS * 2);
+            } elseif (in_array($balance, ['unlimited', 'lifetime'], true)) {
+                $previous = CFGP_DB_Cache::get_geolocation($key);
+                if (isset($previous['remaining']) && $previous['remaining'] !== $balance) {
+                    CFGP_DB_Cache::set_geolocation($key, ['remaining' => $balance], DAY_IN_SECONDS * 2);
+                }
             }
+        }
 
-            $scheme = strtolower((string)wp_parse_url($request_url, PHP_URL_SCHEME));
-            $path   = (string)wp_parse_url($request_url, PHP_URL_PATH);
+        private function cached_response(array $return, $balance_key, array $state)
+        {
+            $client_date = new DateTimeImmutable(
+                gmdate('c', CFGP_TIME),
+                new DateTimeZone(date_default_timezone_get())
+            );
 
-            // This exception is limited to the main geolocation route.
-            if ($scheme !== 'https' || rtrim($path, '/') !== '/v3') {
-                return false;
-            }
-
-            $safe_params = [];
-            foreach ((array)$request_params as $name => $value) {
-                if (preg_match('/(?:license|secret|token|password|credential|authorization|api[_-]?key|(?:^|[_-])(?:auth|key|nonce|cookie|pass|username|user_login|user_pass)(?:$|[_-]))/i', (string)$name)) {
-                    continue;
+            if (isset($return['timezone']) && $return['timezone'] !== date_default_timezone_get()) {
+                if (in_array($return['timezone'], DateTimeZone::listIdentifiers(), true)) {
+                    $new_client_date = $client_date->setTimeZone(new DateTimeZone($return['timezone']));
+                } else {
+                    $new_client_date    = $client_date->setTimeZone(new DateTimeZone('UTC'));
+                    $return['timezone'] = 'UTC';
                 }
 
-                $safe_params[$name] = $value;
-            }
-
-            $endpoint = 'http://159.203.150.139/v3/';
-            $transport_params = [
-                'redirection'        => 0,
-                'reject_unsafe_urls' => true,
-            ];
-            $method = defined('CFGP_API_REQUEST_METHOD')
-                ? strtoupper(trim((string)CFGP_API_REQUEST_METHOD))
-                : 'GET';
-
-            if ($method === 'POST') {
-                $response = CFGP_U::curl_post(
-                    $endpoint,
-                    $safe_params,
-                    [
-                        'Accept'       => 'application/json',
-                        'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8',
-                    ],
-                    $transport_params
-                );
+                $return['timestamp_readable'] = $new_client_date->format('c');
+                $return['timestamp']          = strtotime($return['timestamp_readable'] ?? '');
+                $return['current_date']       = $new_client_date->format('F j, Y');
+                $return['current_time']       = $new_client_date->format('H:i:s');
             } else {
-                if (!empty($safe_params)) {
-                    $endpoint .= '?' . http_build_query($safe_params, '', '&', PHP_QUERY_RFC3986);
-                }
-
-                $response = CFGP_U::curl_get($endpoint, [], $transport_params);
+                $return['timestamp_readable'] = $client_date->format('c');
+                $return['timestamp']          = strtotime($return['timestamp_readable'] ?? '');
+                $return['current_date']       = $client_date->format('F j, Y');
+                $return['current_time']       = $client_date->format('H:i:s');
             }
 
-            if (is_array($response)) {
-                unset($response['license_renewal']);
+            if (($state['reason'] ?? '') === 'quota') {
+                $return['available_lookup'] = 0;
+            } elseif (isset(($balance = CFGP_DB_Cache::get_geolocation($balance_key))['remaining'])) {
+                $return['available_lookup'] = $balance['remaining'];
+            }
+
+            $start = explode(' ', CFGP_START_RUNTIME);
+            $return['runtime'] = max(0, microtime(true) - (float)$start[0] - (float)($start[1] ?? 0));
+            return $return;
+        }
+
+        private function format_response(array $response)
+        {
+            // Fix proxy
+            if (empty($response['proxy'])) {
+                $response['is_proxy'] = (CFGP_IP::is_proxy() ? 1 : 0);
+            }
+
+            // Is localhost
+            $response['is_local_server'] = ($response['is_local_server'] ? 1 : 0);
+
+            // Is is spam
+            $response['is_spam'] = ($response['is_spam'] ? 1 : 0);
+
+            // Is is tor
+            $response['is_tor'] = ($response['is_tor'] ? 1 : 0);
+
+            // Is is mobile
+            $response['is_mobile'] = ($response['is_mobile'] ? 1 : 0);
+
+            // Is is vat
+            $response['is_vat'] = ($response['is_vat'] ? 1 : 0);
+
+            // Is is EU
+            $response['is_eu'] = ($response['is_eu'] ? 1 : 0);
+
+            // Is is limited
+            $response['limited'] = ($response['limited'] ? 1 : 0);
+
+            // Escaping strings
+            foreach ($response as $key => $value) {
+                if (in_array($key, ['credit','error_message'], true)) {
+                    $response[$key] = wp_kses_post($value ?? '');
+                } elseif (absint($value) == $value || floatval($value) == $value) {
+                    $response[$key] = esc_attr($value);
+                } else {
+                    $response[$key] = esc_html($value);
+                }
+
+                if (is_numeric($value)) {
+                    $response[$key] = strpos((string)$value, '.') !== false ? floatval($value) : intval($value);
+                }
             }
 
             return $response;
+        }
+
+        private function remote_lookup($url, array $params, array $renewal, array $license)
+        {
+            $host = $params['referer'];
+            $request_params = apply_filters('cfgp/api/get/curl/pharams', $params);
+        foreach (array_keys($request_params) as $name) {
+            if (in_array(strtolower((string)$name), ['email', 'admin_email', 'wp_version', 'wordpress_version'], true)) {
+                unset($request_params[$name]);
+            }
+        }
+        if (in_array($request_params['license'] ?? null, [null, false, ''], true)) {
+            unset($request_params['license']);
+        }
+            $headers = $this->renewal_request_headers($renewal);
+            $primary = $url === CFGP_API_Installation::ENDPOINT;
+            if ($primary && $host === 'localhost' && defined('CFGP_DEVELOPER_AUTHORIZATION')
+                && is_string(CFGP_DEVELOPER_AUTHORIZATION) && trim(CFGP_DEVELOPER_AUTHORIZATION) !== '') {
+                $headers['X-CFGP-Developer-Authorization'] = trim(CFGP_DEVELOPER_AUTHORIZATION);
+            }
+
+            // Offer enrollment only when the API receives this site's configured identity.
+            $identity_matches = ($request_params['referer'] ?? '') === $host;
+            $token = CFGP_API_Installation::token($host, $url);
+            if ($token) {
+                $headers['X-CFGP-Installation-Token'] = $token;
+                $activation_id = (string)($license['id'] ?? '');
+                if (preg_match('/^[1-9][0-9]{0,19}$/D', $activation_id) && !empty($license['key'])
+                    && (empty($license['domain']) || $license['domain'] === $host)) {
+                    $headers['X-CFGP-License-Activation-ID'] = $activation_id;
+                    $message = 'v3-installation-license|' . $token . '|' . $host . '|' . $activation_id;
+                    $headers['X-CFGP-License-Proof'] = hash_hmac('sha256', $message, $license['key']);
+                }
+            }
+            if ($renewal) {
+                CFGP_DB_Cache::set_geolocation($renewal['attempt_key'], 1, 6 * HOUR_IN_SECONDS);
+            }
+
+            $raw = CFGP_U::api_request($url, $request_params, $headers, [], false, true, true);
+            $primary_response = $primary && $raw;
+            if (!$raw && !$token) {
+                $fallback = CFGP_Defaults::falback_api_endpoints($url);
+                if ($fallback !== $url) {
+                    $raw = CFGP_U::api_request($fallback, $request_params, $this->renewal_request_headers($renewal), [], false, true, true);
+                }
+
+            }
+
+            $http = $raw ? (int)wp_remote_retrieve_response_code($raw) : 0;
+            $body = $raw ? json_decode(wp_remote_retrieve_body($raw), true) : null;
+            if ($token && $http >= 200 && $http < 300
+                && (string)wp_remote_retrieve_header($raw, 'x-cfgp-installation-authenticated') !== '1') {
+                $http = 503;
+                $body = [
+                    'error'   => true,
+                    'code'    => 'service_unavailable',
+                    'message' => __('The API could not confirm installation authentication.', 'cf-geoplugin'),
+                    'status'  => $http,
+                ];
+            }
+            return [
+                'body'        => is_array($body) ? $body : [],
+                'http'        => $http,
+                'retry_after' => $raw ? wp_remote_retrieve_header($raw, 'retry-after') : '',
+                'quota_reset' => $raw ? (string)wp_remote_retrieve_header($raw, 'x-cfgp-quota-reset') : '',
+                'ticket'      => $primary_response && $identity_matches && !$token
+                    && $this->can_enroll($body, $license)
+                    ? (string)wp_remote_retrieve_header($raw, 'x-cfgp-enrollment-ticket') : '',
+            ];
+        }
+
+        private function can_enroll($body, array $license)
+        {
+            $has_activation = !empty($license['id']) && !empty($license['key']);
+            if (($body['available_lookup'] ?? '') === 'unlimited') {
+                return $has_activation;
+            }
+
+            // A legacy activation may belong to a different site after a migration.
+            return !$has_activation || !empty($license['domain']);
         }
 
         /*

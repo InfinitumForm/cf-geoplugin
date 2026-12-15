@@ -11,9 +11,9 @@
  *
  * @version       1.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -56,9 +56,26 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
     /**
      * AJAX - Fix cache on cached websites
      */
+    public static function legacy_rules_match($id, $country, $region, $city)
+    {
+        $location = ['country' => $country, 'region' => $region, 'city' => $city];
+        foreach ($location as $kind => $value) {
+            $taxonomy = 'cf-geoplugin-' . $kind;
+            if (!taxonomy_exists($taxonomy) || metadata_exists('post', $id, 'cfgp-banner-location-' . $kind)) {
+                continue;
+            }
+            $terms = wp_get_post_terms($id, $taxonomy, ['fields' => 'slugs']);
+            if (is_wp_error($terms) || ($terms && !in_array(sanitize_title(CFGP_U::transliterate((string)$value)), $terms, true))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function ajax__geoplugin_banner_cache()
     {
-        header('Cache-Control: max-age=900, must-revalidate');
+        header('Cache-Control: private, no-store');
 
         global $wpdb;
 
@@ -75,7 +92,7 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
 
         // Get transient ID
         $transient_id = CFGP_U::request_string('nonce');
-        $data         = CFGP_DB_Cache::get('cfgp-' . $transient_id);
+        $data         = CFGP_U::public_cache_entry($transient_id, 'banner');
 
         // Check if transient exists
         if (!$data) {
@@ -90,7 +107,6 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
 
         // Check secret key
         if (sanitize_text_field($data['key']) !== CFGP_U::CACHE_KEY()) {
-            CFGP_DB_Cache::delete('cfgp-' . $transient_id);
             header_remove('Cache-Control');
             wp_send_json_error([
                 'error'         => true,
@@ -102,7 +118,6 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
 
         // Check hash
         if (sanitize_text_field($data['hash']) !== $transient_id) {
-            CFGP_DB_Cache::delete('cfgp-' . $transient_id);
             header_remove('Cache-Control');
             wp_send_json_error([
                 'error'         => true,
@@ -131,28 +146,6 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
             exit;
         }
 
-        // Update
-        foreach ([
-            'cf-geoplugin-country' => 'cfgp-banner-location-country',
-            'cf-geoplugin-region'  => 'cfgp-banner-location-region',
-            'cf-geoplugin-city'    => 'cfgp-banner-location-city',
-        ] as $get_post_terms => $update_post_meta) {
-            if ($all_terms = wp_get_post_terms($setup['id'], $get_post_terms, ['fields' => 'all'])) {
-                $tax_collection = [];
-
-                foreach ($all_terms as $fetch) {
-                    $tax_collection[] = $fetch->slug;
-                }
-
-                if (!empty($tax_collection)) {
-                    update_post_meta($setup['id'], $update_post_meta, $tax_collection);
-                } else {
-                    delete_post_meta($setup['id'], $update_post_meta);
-                }
-                wp_set_post_terms($setup['id'], '', $get_post_terms);
-            }
-        }
-
         // Build SQL search
         $country_sql = '%"' . $wpdb->esc_like(CFGP_U::api('country_code')) . '"%';
         $region_sql  = '%"' . $wpdb->esc_like(sanitize_title(CFGP_U::transliterate(CFGP_U::api('region')))) . '"%';
@@ -176,7 +169,7 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
 			WHERE
 				`banner`.`ID` = %d
 				AND `banner`.`post_type` = 'cf-geoplugin-banner'
-				AND `post_status` = 'publish'
+				AND `post_status` = 'publish' AND `banner`.`post_password` = ''
 				AND (`c`.`meta_value` LIKE %s OR `c`.`meta_value` IS NULL)
 				AND (`r`.`meta_value` LIKE %s OR `r`.`meta_value` IS NULL)
 				AND (`s`.`meta_value` LIKE %s OR `s`.`meta_value` IS NULL)
@@ -185,14 +178,14 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
 
         $content = '';
 
-        if ($post) {
-            $post->post_content = do_shortcode($post->post_content);
+        if ($post && self::legacy_rules_match($post->ID, CFGP_U::api('country_code'), CFGP_U::api('region'), CFGP_U::api('city'))) {
+            $post->post_content = CFGP_U::render_public_shortcodes($post->post_content);
             $post->post_content = CFGP_U::the_content($post->post_content);
             $content            = CFGP_U::fragment_caching($post->post_content, false);
         }
 
         if (empty($content) && !empty($cont)) {
-            $content = do_shortcode($cont);
+            $content = CFGP_U::render_public_shortcodes($cont);
             $content = CFGP_U::the_content($content);
         }
 
@@ -286,6 +279,7 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
             (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)
             || !current_user_can('edit_post', $post_id)
             || (get_post_type($post_id) !== 'cf-geoplugin-banner')
+            || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cfgp_banner_nonce'] ?? '')), 'cfgp-save-banner')
         ) {
             return;
         }
@@ -299,11 +293,11 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
         ];
 
         foreach ($fields as $requestKey => $metaKey) {
-            $value = CFGP_U::request($requestKey, '');
+            $value = CFGP_Options::sanitize(wp_unslash($_POST[$requestKey] ?? ''));
 
-            if ($value && isset($fields[$requestKey])) {
-                $sanitizedValue = ($requestKey === 'cfgp-banner-default-content') ? wp_kses_post($value) : CFGP_Options::sanitize($value);
-                update_post_meta($post_id, $metaKey, $sanitizedValue);
+            if ($value) {
+                $sanitized_value = ($requestKey === 'cfgp-banner-default-content') ? wp_kses_post(is_scalar($value) ? (string) $value : '') : $value;
+                update_post_meta($post_id, $metaKey, wp_slash($sanitized_value));
             } else {
                 delete_post_meta($post_id, $metaKey);
             }
@@ -473,6 +467,7 @@ if (!class_exists('CFGP_Geo_Banner', false)) : class CFGP_Geo_Banner extends CFG
      */
     public function add_meta_box__default_content($post)
     {
+        wp_nonce_field('cfgp-save-banner', 'cfgp_banner_nonce');
         $banner = get_post_meta($post->ID, 'cfgp-banner-default', true);
 
         if (!$banner) {

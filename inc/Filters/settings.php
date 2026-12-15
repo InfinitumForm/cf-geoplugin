@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -291,7 +291,15 @@ add_filter('cfgp/settings', function ($options = []) {
 							'default' => 1,
 						],
 						[
-							'name'    => 'enable_rest',
+							'name'    => 'enable_store_news',
+                            'label'   => __('Show Geo Controller news', 'cf-geoplugin'),
+                            'desc'    => __('Fetch articles from wpgeocontroller.com when an administrator opens the news widget.', 'cf-geoplugin'),
+                            'type'    => 'radio',
+                            'options' => [1 => __('Yes', 'cf-geoplugin'), 0 => __('No', 'cf-geoplugin')],
+                            'default' => 0,
+                        ],
+                        [
+                            'name'    => 'enable_rest',
 							'label'   => __('Enable REST API', 'cf-geoplugin'),
 							'desc'    => __('The Geo Controller REST API allows external apps to retrieve geolocation data from your website.', 'cf-geoplugin'),
 							'type'    => 'radio',
@@ -305,6 +313,19 @@ add_filter('cfgp/settings', function ($options = []) {
 							],
 						],
 						[
+                            'name'    => 'enable_external_api',
+                            'label'   => __('External app access', 'cf-geoplugin'),
+                            'desc'    => __('Enable authenticated REST or AJAX access for external apps after setting a secret key.', 'cf-geoplugin'),
+                            'type'    => 'radio',
+                            'options' => [
+                                -1 => __('Keep existing authorization', 'cf-geoplugin'),
+                                1 => __('Yes', 'cf-geoplugin'),
+                                0 => __('No', 'cf-geoplugin'),
+                            ],
+                            'default' => -1,
+                            'display' => CFGP_Options::get('enable_rest', 0),
+                        ],
+                        [
 							'name'    => 'rest_api_mode',
 							'label'   => __('Public API Transport', 'cf-geoplugin'),
 							'desc'    => __('Choose the legacy admin-ajax API for existing integrations or the WordPress REST API for /wp-json endpoints.', 'cf-geoplugin'),

@@ -14,9 +14,9 @@
  *
  * @version       3.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -308,13 +308,13 @@ if (!class_exists('CFGP_Form', false)) : class CFGP_Form
 
             if (!isset($attr['id'])) {
                 if (!isset($attr['name'])) {
-                    $attr['name'] = 'cfgp_form_select_multiple_'.CFGP_U::generate_token(mt_rand(10, 15));
+                    $attr['name'] = 'cfgp_form_select_multiple_'.CFGP_U::generate_token(wp_rand(10, 15));
                 }
                 $attr['id'] = $attr['name'];
             }
 
             if (!isset($attr['name'])) {
-                $attr['name'] = 'cfgp_form_select_multiple_'.CFGP_U::generate_token(mt_rand(10, 15));
+                $attr['name'] = 'cfgp_form_select_multiple_'.CFGP_U::generate_token(wp_rand(10, 15));
             }
             $attr['name'] = $attr['name'].'[]';
 
@@ -427,7 +427,7 @@ if (!class_exists('CFGP_Form', false)) : class CFGP_Form
                 if (isset($option['id'])) {
                     $attr['id'] = $option['id'];
                 } else {
-                    $attr['id'] = 'cfgp_form_checkbox_' . CFGP_U::generate_token(mt_rand(10, 15)) . "-{$i}";
+                    $attr['id'] = 'cfgp_form_checkbox_' . CFGP_U::generate_token(wp_rand(10, 15)) . "-{$i}";
                 }
 
                 $label = '';
@@ -464,7 +464,7 @@ if (!class_exists('CFGP_Form', false)) : class CFGP_Form
         if (!empty($options) && is_array($options)) {
             if (!isset($attr['id'])) {
                 if (!isset($attr['name'])) {
-                    $attr['name'] = 'cfgp_form_radio_'.CFGP_U::generate_token(mt_rand(10, 15));
+                    $attr['name'] = 'cfgp_form_radio_'.CFGP_U::generate_token(wp_rand(10, 15));
                 }
                 $attr['id'] = $attr['name'];
             }
@@ -536,7 +536,7 @@ if (!class_exists('CFGP_Form', false)) : class CFGP_Form
                 }
             } else {
                 if (!isset($attr['name'])) {
-                    $attr['name'] = 'cfgp_form_select_'.CFGP_U::generate_token(mt_rand(10, 15));
+                    $attr['name'] = 'cfgp_form_select_'.CFGP_U::generate_token(wp_rand(10, 15));
                 }
                 $attr['id'] = $attr['name'];
             }

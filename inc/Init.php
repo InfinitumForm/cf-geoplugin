@@ -7,7 +7,7 @@
  */
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -18,6 +18,9 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
 {
     private function __construct()
     {
+        add_action('admin_init', [__CLASS__, 'maybe_update_database']);
+        add_action('switch_blog', [__CLASS__, 'wpdb_tables'], 10, 0);
+
         // Do translations
         add_action('plugins_loaded', [&$this, 'textdomain']);
 
@@ -102,11 +105,6 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
         do_action('cfgp/init', $this);
     }
 
-    /**
-     * Run dry plugin dependencies
-     *
-     * @since     8.0.0
-     */
     public static function dependencies()
     {
         // Enqueue Scripts
@@ -134,6 +132,8 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
             CFGP_CLASS . '/Media.php',					// Media class
             CFGP_CLASS . '/Taxonomy.php',				// Taxonomy class
             CFGP_CLASS . '/Geo_Banner.php',				// Post Type class
+            CFGP_CLASS . '/class-cfgp-api-state.php',
+            CFGP_CLASS . '/class-cfgp-api-installation.php',
             CFGP_CLASS . '/API.php',					// API class
             CFGP_CLASS . '/Metabox.php',				// Metabox class
             CFGP_CLASS . '/SEO.php',					// SEO class
@@ -334,6 +334,8 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
             }
 
             cfgp_get_w3tc_dynamic_security_key();
+            add_option('cfgp-rest-token-policy-start', time(), '', false);
+            CFGP_API_Installation::initialize();
             // clear old cache
             CFGP_U::flush_plugin_cache();
 
@@ -344,16 +346,16 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
 
             // Add activation date
             if ($activation = get_option(CFGP_NAME . '-activation')) {
-                $activation[] = date('Y-m-d H:i:s');
+                $activation[] = gmdate('Y-m-d H:i:s');
                 $activation   = array_slice($activation, -30);
                 update_option(CFGP_NAME . '-activation', $activation, false);
             } else {
-                add_option(CFGP_NAME . '-activation', [date('Y-m-d H:i:s')], false);
+                add_option(CFGP_NAME . '-activation', [gmdate('Y-m-d H:i:s')], '', false);
             }
 
             // Generate unique ID
             if (!get_option(CFGP_NAME . '-ID')) {
-                add_option(CFGP_NAME . '-ID', 'cfgp_'.CFGP_U::generate_token(55).'_'.CFGP_U::generate_token(4), false);
+                add_option(CFGP_NAME . '-ID', 'cfgp_'.CFGP_U::generate_token(55).'_'.CFGP_U::generate_token(4), '', false);
             }
             // Install databases
             self::install_update_database();
@@ -372,13 +374,23 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
     public static function upgrade()
     {
         add_action('plugins_loaded', function () {
+            $installed = get_option(CFGP_NAME . '-version', CFGP_VERSION);
+            if (CFGP_VERSION !== $installed && version_compare($installed, '9.0.1', '>=') && version_compare($installed, '9.1.0', '<')) {
+                // This release uses existing settings and geolocation caches.
+                add_option('cfgp-rest-token-policy-start', time(), '', false);
+                CFGP_API_Installation::initialize();
+                self::install_update_database();
+                update_option(CFGP_NAME . '-version', CFGP_VERSION, false);
+                return;
+            }
+
             if (!current_user_can('activate_plugins')) {
                 return;
             }
 
             cfgp_get_w3tc_dynamic_security_key();
 
-            if (CFGP_VERSION !== get_option(CFGP_NAME . '-version', CFGP_VERSION)) {
+            if (CFGP_VERSION !== $installed) {
                 // Get global variables
                 global $wpdb;
                 // clear old cache
@@ -391,7 +403,7 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
 
                 // Generate unique ID
                 if (!get_option(CFGP_NAME . '-ID')) {
-                    add_option(CFGP_NAME . '-ID', 'cfgp_'.CFGP_U::generate_token(55).'_'.CFGP_U::generate_token(4), false);
+                    add_option(CFGP_NAME . '-ID', 'cfgp_'.CFGP_U::generate_token(55).'_'.CFGP_U::generate_token(4), '', false);
                 }
                 // Install databases
                 self::install_update_database();
@@ -425,11 +437,11 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
 
             // Add deactivation date
             if ($deactivation = get_option(CFGP_NAME . '-deactivation')) {
-                $deactivation[] = date('Y-m-d H:i:s');
+                $deactivation[] = gmdate('Y-m-d H:i:s');
                 $deactivation   = array_slice($deactivation, -30);
                 update_option(CFGP_NAME . '-deactivation', $deactivation, false);
             } else {
-                add_option(CFGP_NAME . '-deactivation', [date('Y-m-d H:i:s')], false);
+                add_option(CFGP_NAME . '-deactivation', [gmdate('Y-m-d H:i:s')], '', false);
             }
         });
     }
@@ -439,20 +451,19 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
      *
      * @since     8.2.8
      */
-    public static function install_update_database()
+    public static function maybe_update_database()
     {
-        global $wpdb;
+        if (current_user_can('manage_options')) {
+            self::install_update_database();
+        }
+    }
+
+    public static function install_update_database($force = false)
+    {
         // Database control
         $current_db_version = get_option(CFGP_NAME . '-db-version');
 
-        if (empty($current_db_version) || version_compare($current_db_version, CFGP_DATABASE_VERSION, '!=')) {
-            // Include important library
-            if (!function_exists('dbDelta')) {
-                require_once ABSPATH . DIRECTORY_SEPARATOR . 'wp-admin' . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'upgrade.php';
-            }
-            // Get database collate
-            $charset_collate = $wpdb->get_charset_collate();
-
+        if ($force || empty($current_db_version) || version_compare($current_db_version, CFGP_DATABASE_VERSION, '<')) {
             ## Create database table for the REST tokens
             CFGP_REST::table_install();
             ## Create database table for the Cache
@@ -460,6 +471,10 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
 
             ## Create database table for the SEO redirection if plugin is new
             CFGP_SEO_Table::table_install();
+
+            if (!CFGP_REST::table_exists(true) || !CFGP_DB_Cache::table_exists(true) || !CFGP_SEO_Table::table_exists(true)) {
+                return;
+            }
 
             // Update database version
             update_option(CFGP_NAME . '-db-version', CFGP_DATABASE_VERSION, false);

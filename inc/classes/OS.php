@@ -6,7 +6,7 @@
  * including an empty string, detects only the client OS represented by that UA.
  */
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!class_exists('CFGP_OS', false)) :
@@ -28,7 +28,7 @@ final class CFGP_OS
             return (string) $HTTP_SERVER_VARS['HTTP_USER_AGENT'];
         }
 
-        return __('undefined', 'cf-geoplugin');
+        return did_action('after_setup_theme') ? __('undefined', 'cf-geoplugin') : 'undefined';
     }
 
     public static function is_win(): bool
@@ -436,7 +436,7 @@ final class CFGP_OS
     private static function unknown(): string
     {
         // This translated legacy fallback remains for callers that compare its current value.
-        return __('undefined', 'cf-geoplugin');
+        return did_action('after_setup_theme') ? __('undefined', 'cf-geoplugin') : 'undefined';
     }
 
     private static function regex_match(string $pattern, string $subject): bool

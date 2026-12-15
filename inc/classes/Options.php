@@ -15,9 +15,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -34,15 +34,20 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
      *
      * @return   (array|string|int|bloat|bool)           plugin option/s
      */
+    private static function cache_key()
+    {
+        return CFGP_NETWORK_ADMIN ? 'options-network-' . get_current_network_id() : 'options-site-' . get_current_blog_id();
+    }
+
     public static function get($name = false, $default = null)
     {
         // Get cache
-        $get_option = CFGP_Cache::get('options');
+        $get_option = CFGP_Cache::get(self::cache_key());
 
         // If cache is empty, get from the database
         if (!$get_option) {
             $get_option = CFGP_Cache::set(
-                'options',
+                self::cache_key(),
                 wp_parse_args(
                     (CFGP_NETWORK_ADMIN ? get_site_option(CFGP_NAME) : get_option(CFGP_NAME)),
                     apply_filters('cfgp/settings/default', CFGP_Defaults::OPTIONS)
@@ -156,7 +161,7 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
             update_option(CFGP_NAME, $options, true);
         }
         // Save to cache
-        CFGP_Cache::set('options', $options);
+        CFGP_Cache::set(self::cache_key(), $options);
 
         // Clear special API cache
         if ($clear_cache) {
@@ -207,7 +212,7 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
             update_option(CFGP_NAME, $options, true);
         }
         // Save to cache
-        CFGP_Cache::set('options', $options);
+        CFGP_Cache::set(self::cache_key(), $options);
 
         // Return
         return apply_filters('cfgp/options/delete', $options, $default_options, $name_or_array);

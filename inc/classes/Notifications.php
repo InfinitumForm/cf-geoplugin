@@ -11,9 +11,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -30,29 +30,35 @@ if (!class_exists('CFGP_Notifications', false)) : class CFGP_Notifications exten
 
         if (defined('CFGP_DISABLE_NOTIFICATION') && CFGP_DISABLE_NOTIFICATION) {
             return;
-        } else {
-            if (!CFGP_License::activated()) {
-                $this->add_filter('cfgp/notification/emails', 'remove_spams', 1);
-                $this->add_filter('init', 'lookup_expire_soon', 99);
-            }
+        }
+
+        $this->add_filter('cfgp/notification/emails', 'remove_spams', 1);
+        if (!CFGP_License::activated()) {
+            $this->add_filter('init', 'lookup_expire_soon', 99);
         }
     }
 
-    // remove the notice for the user if review already done or if the user does not want to
+    // Dismiss the review notice for this site.
     public function cfgp_dimiss_review()
     {
-        if (isset($_GET['cfgp_dimiss_review']) && !empty($_GET['cfgp_dimiss_review'])) {
-            $cfgp_dimiss_review = absint($_GET['cfgp_dimiss_review']);
+        if (!current_user_can('manage_options')
+            || !isset($_GET['cfgp_dimiss_review'], $_GET['cfgp_review_nonce'])
+            || !is_string($_GET['cfgp_dimiss_review'])
+            || !is_string($_GET['cfgp_review_nonce'])
+            || wp_unslash($_GET['cfgp_dimiss_review']) !== '1') {
+            return;
+        }
 
-            if ($cfgp_dimiss_review == 1) {
-                add_option(CFGP_NAME . '-reviewed', true);
+        $nonce = wp_unslash($_GET['cfgp_review_nonce']);
+        if ($nonce !== sanitize_text_field($nonce) || !wp_verify_nonce($nonce, 'cfgp-dismiss-review')) {
+            return;
+        }
 
-                $parse_url = CFGP_U::parse_url();
-
-                if (wp_safe_redirect(remove_query_arg('cfgp_dimiss_review', $parse_url['url']))) {
-                    exit;
-                }
-            }
+        add_option(CFGP_NAME . '-reviewed', true);
+        $parse_url = CFGP_U::parse_url();
+        $url = html_entity_decode($parse_url['url'], ENT_QUOTES, 'UTF-8');
+        if (wp_safe_redirect(remove_query_arg(['cfgp_dimiss_review', 'cfgp_review_nonce'], $url))) {
+            exit;
         }
     }
 
@@ -60,7 +66,7 @@ if (!class_exists('CFGP_Notifications', false)) : class CFGP_Notifications exten
     public function check_installation_time()
     {
 
-        if (get_option(CFGP_NAME . '-reviewed')) {
+        if (!current_user_can('manage_options') || get_option(CFGP_NAME . '-reviewed')) {
             return;
         }
 
@@ -84,10 +90,18 @@ if (!class_exists('CFGP_Notifications', false)) : class CFGP_Notifications exten
     **/
     public function display_admin_notice()
     {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
         $parse_url    = CFGP_U::parse_url();
-        $dont_disturb = esc_url(add_query_arg('cfgp_dimiss_review', '1', $parse_url['url']));
+        $url          = html_entity_decode($parse_url['url'], ENT_QUOTES, 'UTF-8');
+        $dont_disturb = esc_url(add_query_arg([
+            'cfgp_dimiss_review' => '1',
+            'cfgp_review_nonce' => wp_create_nonce('cfgp-dismiss-review'),
+        ], $url));
         $plugin_info  = get_plugin_data(CFGP_FILE, true, true);
-        $reviewurl    = esc_url('https://wordpress.org/support/plugin/cf-geoplugin/reviews/?filter=5#new-post');
+        $reviewurl    = esc_url('https://wordpress.org/support/plugin/cf-geoplugin/reviews/#new-post');
 
         $heading = sprintf(
             /* translators: %s: plugin name. */
@@ -136,24 +150,23 @@ if (!class_exists('CFGP_Notifications', false)) : class CFGP_Notifications exten
         if (is_numeric($lookup) && $lookup <= 100 && $lookup > 1 && $emails) {
             $message   = [];
             $message[] = '<p>' . esc_html__('Hi there,', 'cf-geoplugin') . '</p>';
-            $message[] = '<p>' . esc_html__('Your lookup will expire soon and geo controller services will be unavailable until the next day.', 'cf-geoplugin') . '</p>';
+            $message[] = '<p>' . esc_html__('Your GeoAPI daily lookup allowance is nearly exhausted. Once the allowance is reached, new geolocation lookups may be unavailable until the service allowance resets. Existing cached data and locally available fallback functionality will continue to be used where applicable.', 'cf-geoplugin') . '</p>';
             $message[] = '<p>' . wp_kses_post(sprintf(
-                /* translators: %s: link to the unlimited lookup pricing page. */
-                __('If your site has a large traffic and you need the full functionality of the plugin, you need to get the appropriate license and activate the %1$s.', 'cf-geoplugin'),
-                '<a href="' . esc_url(CFGP_STORE . '/pricing/') . '" target="_blank">' . esc_html__('UNLIMITED LOOKUP.', 'cf-geoplugin') . '</a>'
+                /* translators: %s: link to upgrade the GeoAPI service subscription. */
+                __('If your website requires a higher volume of geolocation lookups, you can %s.', 'cf-geoplugin'),
+                '<a href="' . esc_url(CFGP_STORE . '/pricing/') . '" target="_blank">' . esc_html__('upgrade your GeoAPI service subscription', 'cf-geoplugin') . '</a>'
             )) . '</p>';
-            $message[] = '<p>' . wp_kses_post(sprintf(
-                /* translators: 1: number of remaining lookups, 2: link to extend the license. */
-                __('You currently have %1$d lookups left for today and if you want to have an unlimited lookup, you need to %2$s.', 'cf-geoplugin'),
-                $lookup,
-                '<a href="' . esc_url(CFGP_STORE . '/pricing/') . '" target="_blank">' . esc_html__('extend your license', 'cf-geoplugin') . '</a>'
+            $message[] = '<p>' . esc_html(sprintf(
+                /* translators: %d: number of remaining lookups today. */
+                __('You currently have %d GeoAPI lookups left for today.', 'cf-geoplugin'),
+                $lookup
             )) . '</p>';
 
             $message = apply_filters('cfgp/notification/message/body/expire_soon', $message);
 
             $this->send(
                 $emails,
-                esc_html__('Geo Controller NOTIFICATION - Today\'s lookup expires soon', 'cf-geoplugin'),
+                esc_html__('Geo Controller notification - Daily GeoAPI lookup allowance is nearly exhausted', 'cf-geoplugin'),
                 $message
             );
             CFGP_DB_Cache::set($transient, CFGP_TIME, DAY_IN_SECONDS); // 24 hours
@@ -204,13 +217,16 @@ if (!class_exists('CFGP_Notifications', false)) : class CFGP_Notifications exten
     }
 
     /*
-     * Let's filter spammers.
-     * Everyone is responsible for their own license.
+     * Filter notification recipients against the protected names.
      */
     public function remove_spams($emails)
     {
-        $remove = array_map('str_rot13', ['pstrbcyhtva', 'vasvavghzsbez', 'perngvisbez']);
-        $host   = isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '';
+        $remove = ['cfgeoplugin', 'infinitumform', 'creativform'];
+        $host = isset($_SERVER['HTTP_HOST']) && is_string($_SERVER['HTTP_HOST'])
+            ? wp_unslash($_SERVER['HTTP_HOST']) : '';
+        if (!preg_match('/\A(?:[a-z0-9._-]+|\[[a-f0-9:.]+\])(?::[0-9]{1,5})?\z/i', $host)) {
+            $host = '';
+        }
 
         foreach ($remove as $i => $term) {
             if (strpos($host, $term) === false) {

@@ -23,8 +23,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
    The Geo Controller plugin integrates with a commercial API developed
    and operated by INFINITUM FORM® (https://infinitumform.com).
-   Usage of the API service requires a valid license and may be subject
-   to separate terms and conditions:
+   The external GeoAPI service offers a free daily lookup allowance.
+   Optional commercial subscriptions provide additional service capacity and
+   capabilities under separate terms and conditions:
    https://wpgeocontroller.com/terms-and-conditions
 
 

@@ -15,7 +15,7 @@
  */
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -213,52 +213,6 @@ if (!class_exists('CFGP_CSV', false)) : class CFGP_CSV
                     return $match;
                 }, $col);
                 $r[] = $col;
-            }
-        } elseif (!$is_csv_content && function_exists('fgetcsv')) {
-            $header = get_headers($filename, 1);
-
-            // Set chunking offset
-            $offset = 500;
-
-            $this->_csv = file_get_contents($filename);
-            $this->_csv = $this->remove_utf8_bom($this->_csv);
-
-            $CSV_LINEBREAK = $this->linebreak();
-            $CSV_ENCLOSURE = $this->enclosure();
-            $CSV_DELIMITER = $this->delimiter();
-
-            $this->_csv = null;
-
-            if (isset($header['Content-Type']) && ($header['Content-Type'] == 'text/csv' || $header['Content-Type'] == 'application/vnd.ms-excel')) {
-                // IF we can open and read the file
-                if (($handle = fopen($filename, 'r')) !== false) {
-                    $i     = 0;
-                    $chunk = $offset;
-
-                    // while data exists loop over data
-                    while (($ceil = fgetcsv($handle, (isset($header['Content-Length']) ? $header['Content-Length'] : 2000), $CSV_DELIMITER)) !== false) {
-                        $data = [];
-
-                        foreach ($ceil as $i => $col) {
-                            $data[$i] = $this->sanitize($col);
-                        }
-
-                        $r[$i][] = $data;
-
-                        --$chunk;
-
-                        if ($chunk < 0) {
-                            $chunk = $offset;
-                            ++$i;
-                        }
-                    }
-                    // close our file
-                    fclose($handle);
-                } else {
-                    throw new \Exception('Can not open the file.');
-                }
-            } else {
-                throw new \Exception('Not CSV file.');
             }
         } else {
             $this->_csv = ($is_csv_content ? $filename : file_get_contents($filename));

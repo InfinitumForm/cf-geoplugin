@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -30,9 +30,7 @@ add_action('cfgp/settings/tab-panel/after', function () {
 <div class="cfgp-tab-panel" id="rest-api">
 	<section class="cfgp-tab-panel-section" id="rest-api-intro">
         <h2 class="title"><?php esc_html_e('REST API Setup', 'cf-geoplugin') ?></h2>
-        <?php if (CFGP_License::level() <= 4): ?>
-        <p class="text-danger"><?php esc_html_e('NOTE: The REST API is only functional for the Business License', 'cf-geoplugin') ?></p>
-        <?php endif; ?>
+        <p><?php esc_html_e('Enable external app access in settings and generate a secret key to connect an app.', 'cf-geoplugin'); ?></p>
         <p><?php esc_html_e('The Geo Controller REST API allows external apps to use geo information and make your WordPress like a geo information provider.', 'cf-geoplugin') ?></p>
         <p><strong><?php echo esc_html($is_rest_mode ? __('WordPress REST API is currently enabled.', 'cf-geoplugin') : __('Legacy AJAX API is currently enabled.', 'cf-geoplugin')); ?></strong></p>
         <h2 class="title"><?php esc_html_e('API KEY', 'cf-geoplugin') ?>:</h2>
@@ -52,7 +50,7 @@ add_action('cfgp/settings/tab-panel/after', function () {
 			</button>
 		</div>
         <h2 class="title"><?php esc_html_e('Documentation', 'cf-geoplugin') ?>:</h2>
-        <p><?php esc_html_e('This API is designed to provide easy and secure access to geo information on your site sending simple POST or GET requests and receiving JSON formatted data. Through this API, you can easily connect via any programming language that allows cross domain communication.', 'cf-geoplugin') ?></p>
+        <p><?php esc_html_e('This API is designed to provide easy and secure access to geo information on your site sending simple HTTPS POST requests and receiving JSON formatted data. Through this API, you can easily connect via any programming language that allows cross domain communication.', 'cf-geoplugin') ?></p>
     </section>
 
     <div class="nav-tab-wrapper-chosen">
@@ -66,7 +64,7 @@ add_action('cfgp/settings/tab-panel/after', function () {
         	<h2 class="title"><?php esc_html_e('Authentication endpoint', 'cf-geoplugin') ?>:</h2>
             <p><?php esc_html_e('Endpoint used to authenticate connection between Geo Controller on your site and your external app.', 'cf-geoplugin') ?></p>
             <p><code><?php echo esc_url($authentication_endpoint); ?></code></p>
-            <p><?php esc_html_e('Expected GET or POST parameters.', 'cf-geoplugin') ?></p>
+            <p><?php esc_html_e('Send parameters in the HTTPS POST request body.', 'cf-geoplugin') ?></p>
             <table class="wp-list-table widefat fixed striped table-view-list posts">
                 <tr>
                     <th style="width:25%"><?php esc_html_e('Parameter', 'cf-geoplugin') ?></th>
@@ -165,7 +163,7 @@ add_action('cfgp/settings/tab-panel/after', function () {
         	<h2 class="title"><?php esc_html_e('Lookup endpoint', 'cf-geoplugin') ?>:</h2>
             <p><?php esc_html_e('Endpoint used to look up IP address information. To make this work properly, you must have a valid KEY and Access Token API.', 'cf-geoplugin') ?></p>
             <p><code><?php echo esc_url($lookup_endpoint); ?></code></p>
-            <p><?php esc_html_e('Expected GET or POST parameters.', 'cf-geoplugin') ?></p>
+            <p><?php esc_html_e('Send parameters in the HTTPS POST request body.', 'cf-geoplugin') ?></p>
             <table class="wp-list-table widefat fixed striped table-view-list posts">
                 <tr>
                     <th style="width:25%"><?php esc_html_e('Parameter', 'cf-geoplugin') ?></th>
@@ -294,7 +292,7 @@ add_action('cfgp/settings/tab-panel/after', function () {
                     <tr id="<?php echo esc_attr($token->app_name.'-'.$i); ?>">
                         <th><?php echo esc_html($token->token); ?></th>
                         <td><?php echo esc_html($token->app_name_original); ?></td>
-                        <td><?php echo esc_html(date(CFGP_DATE_TIME_FORMAT, strtotime($token->date_created))); ?></td>
+                        <td><?php echo esc_html(wp_date(CFGP_DATE_TIME_FORMAT, strtotime($token->date_created . ' UTC'))); ?></td>
                         <td style="text-align:right;"><button type="button" data-remove="#<?php echo esc_attr($token->app_name.'-'.$i); ?>" data-id="<?php echo esc_attr($token->ID); ?>" data-confirm="<?php esc_attr_e('Are you sure you want to remove this access token?', 'cf-geoplugin'); ?>" data-nonce="<?php echo esc_attr(wp_create_nonce(CFGP_NAME.'-token-remove')); ?>" class="button cfgp-button-delete cfgp-button-token-remove"><?php esc_html_e('Remove', 'cf-geoplugin') ?></button></td>
                     </tr>
                     <?php endforeach;

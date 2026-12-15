@@ -4,9 +4,9 @@
  *
  * @version       1.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -57,16 +57,29 @@ if (!class_exists('CFGP_Sidebar', false)) :
          **/
         public function rss_feed()
         {
-			// CFGP_DB_Cache::delete('cfgp-rss');
-            $RSS = CFGP_DB_Cache::get('cfgp-rss');
+            if (!current_user_can('manage_options') || (CFGP_NETWORK_ADMIN && !current_user_can('manage_network_options'))) {
+                return;
+            }
+            $enabled = (bool) CFGP_Options::get('enable_store_news', 0);
+            $RSS = $enabled ? CFGP_DB_Cache::get('cfgp-rss') : '';
             ?>
-<div class="postbox" id="cfgp-postbox-rss">
-	<div class="postbox-header">
-		<h2 class="hndle"><span><?php esc_html_e('Live News & info', 'cf-geoplugin'); ?></span></h2>
-	</div>
-	<div class="inside<?php echo esc_attr(empty($RSS) ? ' cfgp-load-rss-feed' : ''); ?>">
-		<?php echo wp_kses_post($RSS ? $RSS : __('Loading...', 'cf-geoplugin')); ?>
-	</div>
+<div class="postbox" id="cfgp-postbox-rss" data-nonce="<?php echo esc_attr(wp_create_nonce(CFGP_NETWORK_ADMIN ? 'cfgp-live-news-network' : 'cfgp-live-news')); ?>"<?php if (CFGP_NETWORK_ADMIN) : ?> data-network="1"<?php endif; ?>>
+    <div class="postbox-header">
+        <h2 class="hndle"><span><?php esc_html_e('Live News & info', 'cf-geoplugin'); ?></span></h2>
+    </div>
+    <div class="inside">
+        <div class="cfgp-news-opt-in"<?php if ($enabled) : ?> hidden<?php endif; ?>>
+            <p><?php esc_html_e('Receive plugin announcements, service updates, and important notices directly in this sidebar.', 'cf-geoplugin'); ?></p>
+            <label><input type="checkbox" class="cfgp-news-enable" autocomplete="off"> <?php esc_html_e('Enable Live News & Info', 'cf-geoplugin'); ?></label>
+            <p class="description"><?php esc_html_e('Optional. Does not affect plugin functionality or GeoAPI access.', 'cf-geoplugin'); ?></p>
+        </div>
+        <div class="cfgp-news-content<?php echo esc_attr($enabled && !$RSS ? ' cfgp-load-rss-feed' : ''); ?>"><?php echo wp_kses_post($RSS ?: ''); ?></div>
+        <p class="cfgp-news-status" role="status"></p>
+        <p class="cfgp-news-controls"<?php if (!$enabled) : ?> hidden<?php endif; ?>>
+            <a href="#" class="cfgp-news-retry" hidden><?php esc_html_e('Try again', 'cf-geoplugin'); ?></a>
+            <a href="#" class="cfgp-news-disable"><?php esc_html_e('Disable Live News & Info', 'cf-geoplugin'); ?></a>
+        </p>
+    </div>
 </div>
 	<?php }
 
@@ -175,11 +188,11 @@ if (!class_exists('CFGP_Sidebar', false)) :
 							);
 
 							if ($available_lookup <= (CFGP_LIMIT / 3)) {
-								echo '<p style="color:#900">' . esc_html__('Your lookups are running low, and the site may soon lose important functionality.', 'cf-geoplugin') . '</p>';
+								echo '<p style="color:#900">' . esc_html__('Your GeoAPI lookup allowance is running low. New geolocation lookups may become unavailable until the service allowance resets.', 'cf-geoplugin') . '</p>';
 							}
 
 							if (CFGP_License::requires_renewal()) {
-								echo '<p>' . esc_html__('Your license has expired and Geo Controller is currently using the standard daily lookup limit.', 'cf-geoplugin') . '</p>';
+								echo '<p>' . esc_html__('Your GeoAPI subscription has expired. The applicable lookup allowance is determined by the external service.', 'cf-geoplugin') . '</p>';
 								if (CFGP_License::get('url')) {
 									echo '<p><a href="' . esc_url(CFGP_License::get('url')) . '" target="_blank" rel="noopener noreferrer"><strong>' . esc_html__('Renew your license', 'cf-geoplugin') . '</strong></a></p>';
 								}
@@ -332,7 +345,7 @@ if (!class_exists('CFGP_Sidebar', false)) :
 					/* translators: 1: copyright start year, 2: current year. */
 					esc_html__('Copyright © %1$d-%2$d Geo Controller. All rights reserved.', 'cf-geoplugin'),
 					2015,
-					(int) date('Y')
+					(int) wp_date('Y')
 				);
 				?>
 			</p>
@@ -403,7 +416,7 @@ if (!class_exists('CFGP_Sidebar', false)) :
 		<li class="cfgp-statistic-plugin-details">
 			<h3><i class="cfa cfa-plug" aria-hidden="true"></i> <?php esc_html_e('Geo Controller Details', 'cf-geoplugin'); ?></h3>
 			<ul>
-				<li><strong><?php esc_html_e('Last Updated', 'cf-geoplugin'); ?>:</strong> <span><?php echo esc_html(date(CFGP_DATE_TIME_FORMAT, strtotime($plugin->last_updated))); ?></span></li>
+				<li><strong><?php esc_html_e('Last Updated', 'cf-geoplugin'); ?>:</strong> <span><?php echo esc_html(wp_date(CFGP_DATE_TIME_FORMAT, strtotime($plugin->last_updated))); ?></span></li>
 				<li><strong><?php esc_html_e('Homepage', 'cf-geoplugin'); ?>:</strong> <span><a href="<?php echo esc_url($plugin->homepage); ?>" target="_blank"><?php echo esc_url($plugin->homepage); ?></a></span></li>
 				<li><strong><?php esc_html_e('WordPress Support', 'cf-geoplugin'); ?>:</strong> <span><?php
 					if (version_compare(get_bloginfo('version'), $plugin->requires, '>=')) {

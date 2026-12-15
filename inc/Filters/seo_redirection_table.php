@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -19,7 +19,7 @@ add_action('cfgp/page/seo_redirection/table', function () {
     )); ?></p>
 </div>
 <?php endif; ?>
-<div class="wrap wrap-cfgp" id="<?php echo esc_attr(sanitize_title($_GET['page'] ?? null)); ?>">
+<div class="wrap wrap-cfgp" id="<?php echo esc_attr(sanitize_title(wp_unslash($_GET['page'] ?? null))); ?>">
 	<h1 class="wp-heading-inline"><i class="cfa cfa-location-arrow"></i> <?php esc_html_e('SEO Redirection', 'cf-geoplugin'); ?></h1>
     <?php echo wp_kses_post(sprintf(
         '<a href="%s" class="page-title-action button-cfgeo-seo-new"><i class="cfa cfa-plus"></i> %s</a> ',

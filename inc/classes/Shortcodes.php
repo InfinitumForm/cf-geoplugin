@@ -11,9 +11,9 @@
  *
  * @version       3.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -249,7 +249,7 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 
         $return  = $array['return'];
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] === null ? null : wp_kses_post($array['default']);
         $exclude = $array['exclude'];
         $include = $array['include'];
 
@@ -259,11 +259,7 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
         }
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
-
-            if (CFGP_Options::get('enable_dns_lookup', 0)) {
-                $CFGEO = array_merge($CFGEO, CFGP_API::instance(true)->get('dns', $ip));
-            }
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -300,7 +296,7 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
                 if (!empty($include)) {
                     if (CFGP_U::recursive_array_search($include, $CFGEO, $relative_match)) {
                         if (isset($CFGEO[$return])) {
-                            return self::__cache($tag, $CFGEO[$return], (array)$array, $content, $cache);
+                            return self::__cache($tag, self::format_geo_value($return, $CFGEO[$return]), (array)$array, $content, $cache);
                         }
                     }
 
@@ -313,7 +309,7 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
                         return self::__cache($tag, $default, (array)$array, $content, $cache);
                     } else {
                         if (isset($CFGEO[$return])) {
-                            return self::__cache($tag, $CFGEO[$return], (array)$array, $content, $cache);
+                            return self::__cache($tag, self::format_geo_value($return, $CFGEO[$return]), (array)$array, $content, $cache);
                         } else {
                             return self::__cache($tag, $default, (array)$array, $content, $cache);
                         }
@@ -324,10 +320,21 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 
         // Return geo information
         if (isset($CFGEO[$return])) {
-            return self::__cache($tag, $CFGEO[$return], (array)$array, $content, $cache);
+            return self::__cache($tag, self::format_geo_value($return, $CFGEO[$return]), (array)$array, $content, $cache);
         }
 
         return self::__cache($tag, $default, (array)$array, $content, $cache);
+    }
+
+    private static function lookup_shortcode_ip($ip)
+    {
+        return is_string($ip) ? CFGP_API::lookup($ip) : CFGP_Defaults::API_RETURN;
+    }
+
+    private static function format_geo_value($field, $value)
+    {
+        // Preserve the API's HTML fields. esc_html() preserves existing entities in plain text.
+        return in_array($field, ['credit', 'error_message'], true) ? wp_kses_post($value) : esc_html($value);
     }
 
     /**
@@ -427,12 +434,12 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 
         $exclude = $arg['exclude'];
         $include = $arg['include'];
+        $ip = $arg['ip'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
-
-            if (CFGP_Options::get('enable_dns_lookup', 0)) {
-                $CFGEO = array_merge($CFGEO, CFGP_API::instance(true)->get('dns', $ip));
+            $CFGEO = self::lookup_shortcode_ip($ip);
+            if (!isset($atts['country']) && !empty($CFGEO['country_code'])) {
+                $arg['country'] = $CFGEO['country_code'];
             }
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
@@ -675,29 +682,6 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
             );
         }
 
-        // Reassign taxonomy to post meta
-        foreach ([
-            'cf-geoplugin-country' => 'cfgp-banner-location-country',
-            'cf-geoplugin-region'  => 'cfgp-banner-location-region',
-            'cf-geoplugin-city'    => 'cfgp-banner-location-city',
-        ] as $get_post_terms => $update_post_meta) {
-            if ($all_terms = wp_get_post_terms($setup['id'], $get_post_terms, ['fields' => 'all'])) {
-                $tax_collection = [];
-
-                foreach ($all_terms as $i => $fetch) {
-                    $tax_collection[] = $fetch->slug;
-                }
-
-                if (!empty($tax_collection)) {
-                    update_post_meta($setup['id'], $update_post_meta, $tax_collection);
-                } else {
-                    delete_post_meta($setup['id'], $update_post_meta);
-                }
-                wp_set_post_terms($setup['id'], '', $get_post_terms);
-                $tax_collection = null;
-            }
-        }
-
         // Get defaults
         if (empty($cont)) {
             $banner_default = get_post_meta($setup['id'], 'cfgp-banner-default', true);
@@ -754,7 +738,7 @@ LEFT JOIN
 WHERE
     `banner`.`ID` = %d
     AND `banner`.`post_type` = 'cf-geoplugin-banner'
-    AND `post_status` = 'publish'
+    AND `post_status` = 'publish' AND `banner`.`post_password` = ''
     AND (
         `c`.`meta_value` LIKE %s OR `c`.`meta_value` IS NULL
     )
@@ -775,7 +759,7 @@ LIMIT 1
         // Let's list it
         $save = null;
 
-        if ($post) {
+        if ($post && CFGP_Geo_Banner::legacy_rules_match($post->ID, $country, $region, $city)) {
             $post->post_content = do_shortcode($post->post_content);
             $post->post_content = CFGP_U::the_content($post->post_content);
 
@@ -1382,7 +1366,7 @@ LIMIT 1
             wp_die();
         }
 
-        $amount = filter_var(sanitize_text_field($_REQUEST['cfgp_currency_amount'] ?? ''), FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
+        $amount = filter_var(sanitize_text_field(wp_unslash($_REQUEST['cfgp_currency_amount'] ?? '')), FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 
         if (empty($amount)) {
             $this->show_conversion_card_message('error_user');
@@ -1393,8 +1377,8 @@ LIMIT 1
         $api_params = [
             'referer' => CFGP_U::get_host(true),
         ];
-        $from    = strtoupper(sanitize_text_field($_REQUEST['cfgp_currency_from'] ?? ''));
-        $to      = strtoupper(sanitize_text_field($_REQUEST['cfgp_currency_to'] ?? ''));
+        $from    = strtoupper(sanitize_text_field(wp_unslash($_REQUEST['cfgp_currency_from'] ?? '')));
+        $to      = strtoupper(sanitize_text_field(wp_unslash($_REQUEST['cfgp_currency_to'] ?? '')));
         $api_url = CFGP_Defaults::API[(CFGP_Options::get('enable_ssl', 0) ? 'ssl_' : '') . 'converter'].'/'.$from.'/'.$to.'/'.$amount;
 
         $result = CFGP_U::api_request($api_url, $api_params);
@@ -1507,7 +1491,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1557,7 +1541,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1609,7 +1593,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1659,7 +1643,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1711,7 +1695,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1761,7 +1745,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1811,7 +1795,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1863,7 +1847,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1913,7 +1897,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -1965,7 +1949,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -2015,7 +1999,7 @@ LIMIT 1
         $include = $array['include'];
 
         if (!empty($ip)) {
-            $CFGEO = CFGP_API::instance(true)->get('geo', $ip);
+            $CFGEO = self::lookup_shortcode_ip($ip);
         } else {
             $CFGEO = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
         }
@@ -2143,13 +2127,13 @@ LIMIT 1
      */
     public function ajax__shortcode_cache()
     {
-        header('Cache-Control: max-age=900, must-revalidate');
+        header('Cache-Control: private, no-store');
 
         $transient_id = sanitize_text_field(CFGP_U::request_string('nonce'));
         $type         = sanitize_text_field(CFGP_U::request_string('type'));
 
         // Check if the transient exists
-        if ($data = CFGP_DB_Cache::get('cfgp-' . $transient_id)) {
+        if ($data = CFGP_U::public_cache_entry($transient_id, 'shortcode')) {
 
             $content   = wp_kses_post($data['content']);
             $default   = wp_kses_post($data['default']);
@@ -2210,7 +2194,7 @@ LIMIT 1
 
             // Apply wp_kses to the processed shortcode string
             $output = wp_kses(
-                do_shortcode($shortcode_str),
+                CFGP_U::render_public_shortcodes($shortcode_str),
                 CFGP_U::allowed_html_tags_for_page()
             );
 
@@ -2329,19 +2313,18 @@ add_action('wp_footer', function () use ($id, $settings, $allowed_attr, $countri
     if (false === $options_json || false === $selector_json) {
         return;
     }
-    ?>
-    <script>
-    /* <![CDATA[ */
-    ;(function($) {
-        $(<?php echo $selector_json; ?>).cfgeoMap('create', <?php echo $options_json; ?>, function() {
-            if (window.cfgeo && typeof window.cfgeo.interactive_map === 'function') {
-                window.cfgeo.interactive_map($(<?php echo $selector_json; ?>));
-            }
-        });
-    }(jQuery || window.jQuery));
-    /* ]]> */
-    </script>
-    <?php
+    $script = sprintf(
+        ';(function($) {
+            $(%1$s).cfgeoMap("create", %2$s, function() {
+                if (window.cfgeo && typeof window.cfgeo.interactive_map === "function") {
+                    window.cfgeo.interactive_map($(%1$s));
+                }
+            });
+        }(jQuery || window.jQuery));',
+        $selector_json,
+        $options_json
+    );
+    wp_print_inline_script_tag($script);
 }, 999);
 
         ob_start(); ?><div id="<?php echo esc_attr($id); ?>"></div><?php

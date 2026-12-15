@@ -14,9 +14,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -38,6 +38,7 @@ if (!class_exists('CFGP_Defaults', false)) : class CFGP_Defaults
 
     // License options
     const LICENSE = [
+        'domain'      => '',
         'key'         => '',
         'id'          => '',
         'expire'      => '',
@@ -70,6 +71,8 @@ if (!class_exists('CFGP_Defaults', false)) : class CFGP_Defaults
         'enable_cloudflare'       => 0,
         'enable_dns_lookup'       => 0,
         'enable_rest'             => 1,
+        'enable_store_news'       => 0,
+        'enable_external_api'     => -1,
         'rest_api_mode'           => 'ajax',
         'proxy_ip'                => '',
         'proxy_port'              => '',

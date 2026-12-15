@@ -14,9 +14,9 @@
  *
  * Some library comes from https://mainfacts.com/ and https://lite.ip2location.com/ip-address-ranges-by-country as IP adress, counry names etc.
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -41,19 +41,13 @@ if (!class_exists('CFGP_Library')) :
             }
 
             // Get search keywords
-            $search_input = $_REQUEST['search'] ?? '';
-            $type_input   = $_REQUEST['type'] ?? '';
-            $page_input   = $_REQUEST['page'] ?? 1;
-            $search_input = is_scalar($search_input) ? $search_input : '';
-            $type_input   = is_scalar($type_input) ? $type_input : '';
-            $page_input   = is_scalar($page_input) ? $page_input : 1;
-            $search = CFGP_U::strtolower(sanitize_text_field(wp_unslash($search_input)));
+            $search = CFGP_U::strtolower(sanitize_text_field(wp_unslash($_REQUEST['search'] ?? '')));
             $search = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
-            $type   = sanitize_key(wp_unslash($type_input));
+            $type   = sanitize_key(wp_unslash($_REQUEST['type'] ?? ''));
             // Set country codes
             $country_codes = self::normalize_country_codes($_REQUEST['country_codes'] ?? []);
             // Pagination
-            $page     = absint($page_input);
+            $page     = isset($_REQUEST['page']) && is_scalar($_REQUEST['page']) ? absint(wp_unslash($_REQUEST['page'])) : 1;
             $per_page = 20;
             $offset   = 0;
             $more     = 0;
@@ -594,18 +588,9 @@ if (!class_exists('CFGP_Library')) :
                             $file = apply_filters("cfgp/library/postcodes/path/{$country_code}", $file);
 
                             if (isset($file['path']) && file_exists($file['path'])) {
-                                $data = '';
-                                $fh   = fopen($file['path'], 'r');
+                                $data = wp_json_file_decode($file['path'], ['associative' => true]);
 
-                                while (($line = stream_get_line($fh, 1024)) !== false) {
-                                    $data .= $line;
-                                    fflush($fh);
-                                }
-                                fclose($fh);
-                                unset($fh);
-
-                                if (!empty($data)) {
-                                    $data       = json_decode($data, true);
+                                if (is_array($data)) {
                                     $collection = array_merge($collection, array_merge($term_collection, $data));
                                 }
                             }
@@ -655,18 +640,10 @@ if (!class_exists('CFGP_Library')) :
                         $file = apply_filters("cfgp/library/postcodes/path/{$country_code}", $file);
 
                         if (isset($file['path']) && file_exists($file['path'])) {
-                            $data = '';
-                            $fh   = fopen($file['path'], 'r');
+                            $data = wp_json_file_decode($file['path'], ['associative' => true]);
 
-                            while (($line = stream_get_line($fh, 1024)) !== false) {
-                                $data .= $line;
-                                fflush($fh);
-                            }
-                            fclose($fh);
-                            unset($fh);
-
-                            if (!empty($data)) {
-                                $collection = array_merge($collection, json_decode($data, true));
+                            if (is_array($data)) {
+                                $collection = array_merge($collection, $data);
                             }
                         }
 
@@ -755,121 +732,5 @@ if (!class_exists('CFGP_Library')) :
             }
         }
 
-        /*
-         * PROTECTED DEVELOPER FUNCTION
-         * Genera library from the region and city database
-         * and save to the nasted folders
-         *
-         * Used only for the development
-         */
-        public static function generate_city_from_library()
-        {
-
-            $cr_data = [];
-            $request = wp_remote_get('https://storage.ip-api.com/data/cities.json');
-
-            if (!is_wp_error($request)) {
-                $JSON    = wp_remote_retrieve_body($request);
-                $cr_data = json_decode($JSON, true);
-            }
-
-            $array = [];
-
-            $cities_path = CFGP_LIBRARY . DIRECTORY_SEPARATOR . 'cities';
-
-            if (!is_dir($cities_path)) {
-                @mkdir($cities_path, '0755');
-            }
-
-            if (!file_exists($cities_path . DIRECTORY_SEPARATOR . 'index.php')) {
-                @touch($cities_path . DIRECTORY_SEPARATOR . 'index.php');
-            }
-
-            foreach ($cr_data as $country_code => $city_data) {
-                $country_code = strtolower($country_code);
-                $cities       = [];
-
-                foreach ($city_data as $region_code => $cities_lib) {
-                    $cities = array_merge($cities, $cities_lib);
-                }
-
-                if (!empty($cities)) {
-
-                    $cities = array_unique($cities);
-                    sort($cities);
-
-                    $city_path = $cities_path . DIRECTORY_SEPARATOR . $country_code;
-
-                    if (!is_dir($city_path)) {
-                        @mkdir($city_path, '0755', true);
-                    }
-
-                    if (!file_exists($city_path . DIRECTORY_SEPARATOR . $country_code.'.json')) {
-                        @touch($city_path . DIRECTORY_SEPARATOR . $country_code.'.json');
-                    }
-
-                    if (!file_exists($city_path . DIRECTORY_SEPARATOR . 'index.php')) {
-                        @touch($city_path . DIRECTORY_SEPARATOR . 'index.php');
-                    }
-                    file_put_contents($city_path . DIRECTORY_SEPARATOR . $country_code.'.json', json_encode($cities));
-
-                    $array[$country_code] = $cities;
-                }
-            }
-
-            return $array;
-        }
-
-        public static function generate_region_from_library()
-        {
-
-            $cr_data = [];
-            $request = wp_remote_get('https://storage.ip-api.com/data/regions.json');
-
-            if (!is_wp_error($request)) {
-                $JSON    = wp_remote_retrieve_body($request);
-                $cr_data = json_decode($JSON, true);
-            }
-
-            $array = [];
-
-            $regions_path = CFGP_LIBRARY . DIRECTORY_SEPARATOR . 'regions';
-
-            if (!is_dir($regions_path)) {
-                @mkdir($regions_path, '0755');
-            }
-
-            if (!file_exists($regions_path . DIRECTORY_SEPARATOR . 'index.php')) {
-                @touch($regions_path . DIRECTORY_SEPARATOR . 'index.php');
-            }
-
-            foreach ($cr_data as $country_code => $regions) {
-                $country_code = strtolower($country_code);
-
-                if (!empty($regions)) {
-
-                    $regions = array_unique($regions);
-                    sort($regions);
-
-                    $region_path = $regions_path . DIRECTORY_SEPARATOR . $country_code;
-
-                    if (!is_dir($region_path)) {
-                        @mkdir($region_path, '0755', true);
-                    }
-
-                    if (!file_exists($region_path . DIRECTORY_SEPARATOR . $country_code.'.json')) {
-                        @touch($region_path . DIRECTORY_SEPARATOR . $country_code.'.json');
-                    }
-
-                    if (!file_exists($region_path . DIRECTORY_SEPARATOR . 'index.php')) {
-                        @touch($region_path . DIRECTORY_SEPARATOR . 'index.php');
-                    }
-                    file_put_contents($region_path . DIRECTORY_SEPARATOR . $country_code.'.json', json_encode($regions));
-                    $array[$country_code] = $regions;
-                }
-            }
-
-            return $array;
-        }
     }
 endif;

@@ -20,6 +20,17 @@ if (!defined('CFGP_NAME')) {
 
 global $wpdb;
 
+// Delete per-site v3 installation data.
+delete_option('cfgp-geolocation-state');
+delete_option('cfgp-api-installation-auth');
+delete_option('cfgp-api-installation-id');
+delete_option('cfgp_geoapi_connected');
+if (is_multisite()) {
+    delete_site_option('cfgp_geoapi_connected');
+}
+delete_option('cfgp-existing-external-api');
+delete_option('cfgp-rest-token-policy-start');
+
 // Delete options
 if (get_option(CFGP_NAME)) {
     delete_option(CFGP_NAME);

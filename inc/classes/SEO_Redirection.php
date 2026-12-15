@@ -12,9 +12,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -193,6 +193,7 @@ if (!class_exists('CFGP_SEO_Redirection', false)) : class CFGP_SEO_Redirection e
 
                 // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Allows developer SQL customization for the plugin-owned table while request-derived conditions are prepared above, and results are cached in the request scope.
                 $exact_redirects = $wpdb->get_results(
+                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Location values are prepared before assembly. This trusted PHP filter receives the complete SQL for compatibility.
                     apply_filters(
                         'cfgp/seo/redirection/query/exact',
                         "SELECT {$fields} FROM `{$seo_table}` WHERE `{$seo_table}`.`active` = 1{$where_exact}"
@@ -203,6 +204,7 @@ if (!class_exists('CFGP_SEO_Redirection', false)) : class CFGP_SEO_Redirection e
                 if (empty($exact_redirects)) {
                     // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Allows developer SQL customization for the plugin-owned table while request-derived conditions are prepared above, and results are cached in the request scope.
                     $relative_redirects = $wpdb->get_results(
+                        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Location values are prepared before assembly. This trusted PHP filter receives the complete SQL for compatibility.
                         apply_filters(
                             'cfgp/seo/redirection/query/relative',
                             "SELECT {$fields} FROM `{$seo_table}` WHERE `{$seo_table}`.`active` = 1{$where_relative}"

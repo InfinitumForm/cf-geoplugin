@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 /**
@@ -58,30 +58,15 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
     private function __construct()
     {
 
-        if (self::public_api_mode() === 'ajax') {
-            if (CFGP_License::level() > 4) {
-                /*
-                 * AJAX: Request access token
-                 */
+        if (self::external_api_enabled()) {
+            if (self::public_api_mode() === 'ajax') {
                 $this->add_action('wp_ajax_cf_geoplugin_authenticate', 'ajax__authenticate');
                 $this->add_action('wp_ajax_nopriv_cf_geoplugin_authenticate', 'ajax__authenticate');
-
-                /*
-                 * AJAX: Lookup IP address
-                 */
                 $this->add_action('wp_ajax_cf_geoplugin_lookup', 'ajax__lookup');
                 $this->add_action('wp_ajax_nopriv_cf_geoplugin_lookup', 'ajax__lookup');
             } else {
-                /*
-                 * AJAX: License error
-                 */
-                $this->add_action('wp_ajax_cf_geoplugin_authenticate', 'ajax__license_error');
-                $this->add_action('wp_ajax_nopriv_cf_geoplugin_authenticate', 'ajax__license_error');
-                $this->add_action('wp_ajax_cf_geoplugin_lookup', 'ajax__license_error');
-                $this->add_action('wp_ajax_nopriv_cf_geoplugin_lookup', 'ajax__license_error');
+                $this->add_action('rest_api_init', 'register_public_api_routes');
             }
-        } elseif (CFGP_License::level() > 4) {
-            $this->add_action('rest_api_init', 'register_public_api_routes');
         }
 
         /*
@@ -93,6 +78,33 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
          * AJAX: Delete access token
          */
         $this->add_action('wp_ajax_cfgp_rest_delete_access_token', 'ajax__delete_access_token');
+    }
+
+    /**
+     * Require an explicit setting or evidence of an existing active integration.
+     */
+    private static function external_api_enabled()
+    {
+        $secret = self::get('secret_key');
+        if (!CFGP_Options::get('enable_rest', 0) || !is_string($secret) || $secret === '') {
+            return false;
+        }
+
+        $settings = CFGP_Options::get();
+        $configured = $settings['enable_external_api'] ?? -1;
+        if ((string)$configured !== '-1') {
+            return (bool)$configured;
+        }
+
+        $existing = get_option('cfgp-existing-external-api', null);
+        if ($existing === null && self::table_exists()) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Determine whether an existing integration was configured.
+            $existing = $wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->cfgp_rest_access_token} WHERE secret_key = %s AND active = 1 LIMIT 1", $secret)) ? 1 : 0;
+            update_option('cfgp-existing-external-api', $existing, false);
+        }
+
+        return (bool)$existing;
     }
 
     #################################### REST VERSION ####################################
@@ -118,7 +130,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
     {
         $result = $this->authenticate($this->rest_request_parameters($request, ['api_key', 'secret_key', 'app_name'], true));
 
-        return new WP_REST_Response($result['data'], $result['status']);
+        return new WP_REST_Response($result['data'], $result['status'], ['Cache-Control' => 'no-store']);
     }
 
     /*
@@ -142,27 +154,30 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
     {
         $result = $this->lookup($this->rest_request_parameters($request, ['api_key', 'access_token', 'ip', 'base_currency']));
 
-        return new WP_REST_Response($result['data'], $result['status']);
+        return new WP_REST_Response($result['data'], $result['status'], ['Cache-Control' => 'no-store']);
     }
 
     /**
-     * Register the public, license-gated REST API routes.
+     * Register the credential-protected REST API routes.
      *
      * Authentication is performed by the callbacks with the submitted plugin
      * API key, secret key, or access token.
      */
     public function register_public_api_routes()
     {
-        if (CFGP_License::level() <= 4) {
+        if (!self::external_api_enabled()) {
             return;
         }
 
         $public_permission = function () {
-            return true;
+            if (!self::external_api_enabled()) {
+                return new WP_Error('cfgp_rest_disabled', __('The external API is disabled.', 'cf-geoplugin'), ['status' => 403]);
+            }
+            return self::secure_external_request() ? true : new WP_Error('cfgp_https_required', __('Use HTTPS for external app requests.', 'cf-geoplugin'), ['status' => 403]);
         };
 
         register_rest_route(self::NAMESPACE_V1, '/authenticate', [
-            'methods'             => ['GET', 'POST'],
+            'methods'             => ['POST'],
             'permission_callback' => $public_permission,
             'callback'            => [$this, 'rest__authenticate'],
             'args'                => $this->public_api_route_args(['api_key', 'secret_key', 'app_name']),
@@ -207,7 +222,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
      */
     public function sanitize_public_api_parameter($value)
     {
-        return is_scalar($value) ? sanitize_text_field((string) $value) : '';
+        return is_string($value) && strlen($value) <= 512 ? sanitize_text_field($value) : '';
     }
 
     /**
@@ -218,7 +233,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
      */
     public function validate_public_api_parameter($value)
     {
-        return is_scalar($value);
+        return is_string($value) && strlen($value) <= 512;
     }
 
     /**
@@ -232,10 +247,15 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
     private function rest_request_parameters(WP_REST_Request $request, $allowed, $only_present = false)
     {
         $parameters = [];
-
+        $body = $request->is_json_content_type() ? $request->get_json_params() : $request->get_body_params();
+        if (!$only_present && $request->get_method() === 'GET') {
+            $body = self::lookup_header_parameters(
+                $request->get_header('x-cfgp-api-key'), $request->get_header('authorization'), $request->get_query_params()
+            );
+        }
         foreach ($allowed as $field) {
-            if (!$only_present || $request->has_param($field)) {
-                $parameters[$field] = $this->sanitize_public_api_parameter($request->get_param($field));
+            if (!$only_present || isset($body[$field])) {
+                $parameters[$field] = $this->sanitize_public_api_parameter($body[$field] ?? null);
             }
         }
 
@@ -265,25 +285,51 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
      * @return    string  access_token      -Return only when authentication is successful
      * @return    string  message           -Return only when authentication is successful
      */
+    private static function token_is_current($record)
+    {
+        $created = $record->date_created ?? '';
+        if (!is_string($created) || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D', $created)) {
+            return false;
+        }
+        $issued = strtotime($created . ' UTC');
+        if ($issued === false || $issued > time() + MINUTE_IN_SECONDS) {
+            return false;
+        }
+        $now = time();
+        if (strpos((string)($record->token ?? ''), '_') !== false) {
+            $epoch = (int)get_option('cfgp-rest-token-policy-start', 0);
+            if (!$epoch) {
+                add_option('cfgp-rest-token-policy-start', $now, '', false);
+                $epoch = (int)get_option('cfgp-rest-token-policy-start', $now);
+            }
+            // Existing tokens get one bounded transition window without changing their values.
+            $issued = max($issued, $epoch);
+        }
+        return $issued > $now - 90 * DAY_IN_SECONDS;
+    }
+
     private function authenticate($GET)
     {
-        if (count($GET) === 3) {
+        if (isset($GET['api_key'], $GET['secret_key'], $GET['app_name']) && is_string($GET['api_key']) && is_string($GET['secret_key']) && is_string($GET['app_name']) && sanitize_title($GET['app_name']) !== '') {
             $api_key    = get_option(CFGP_NAME . '-ID');
             $secret_key = CFGP_REST::get('secret_key');
 
-            if ($api_key == $GET['api_key']) {
-                if ($secret_key == $GET['secret_key']) {
+            if (is_string($api_key) && $api_key !== '' && hash_equals($api_key, $GET['api_key'])) {
+                if (is_string($secret_key) && $secret_key !== '' && hash_equals($secret_key, $GET['secret_key'])) {
                     $app_name = sanitize_title($GET['app_name']);
 
                     global $wpdb;
                     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to read plugin-owned REST access token rows using prepared values.
                     $get_token = $wpdb->get_row($wpdb->prepare(
-                        "SELECT ID, token, lookup FROM {$wpdb->cfgp_rest_access_token} WHERE secret_key = %s AND app_name = %s",
+                        "SELECT ID, token, lookup, active, date_created FROM {$wpdb->cfgp_rest_access_token} WHERE secret_key = %s AND app_name = %s",
                         $secret_key,
                         $app_name
                     ));
 
-                    if (isset($get_token->token)) {
+                    if (isset($get_token->active) && !(int)$get_token->active) {
+                        return ['data' => array_merge(self::$return, ['error_message' => __('Access token was revoked.', 'cf-geoplugin')]), 'status' => 403];
+                    }
+                    if (isset($get_token->token) && self::token_is_current($get_token)) {
                         $access_token = $get_token->token;
                         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to update plugin-owned REST access token usage counters.
                         $wpdb->update(
@@ -302,23 +348,24 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                             ]
                         );
                     } else {
-                        $access_token = CFGP_U::generate_token(mt_rand(mt_rand(10, 20), 32)) .'_'. CFGP_U::generate_token(mt_rand(10, 32));
-                        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Direct query is required to insert plugin-owned REST access token rows.
-                        $wpdb->insert(
-                            $wpdb->cfgp_rest_access_token,
-                            [
-                                'secret_key'        => $secret_key,
-                                'token'             => $access_token,
-                                'app_name'          => $app_name,
-                                'app_name_original' => $GET['app_name'],
-                            ],
-                            [
-                                '%s',
-                                '%s',
-                                '%s',
-                                '%s',
-                            ]
-                        );
+                        $access_token = bin2hex(random_bytes(32));
+                        $token_data = [
+                            'secret_key' => $secret_key,
+                            'token' => $access_token,
+                            'app_name' => $app_name,
+                            'app_name_original' => $GET['app_name'],
+                        ];
+                        if (isset($get_token->ID)) {
+                            $token_data['date_created'] = gmdate('Y-m-d H:i:s');
+                            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Update the plugin-owned token table directly so a rotated token takes effect immediately.
+                            $saved = $wpdb->update($wpdb->cfgp_rest_access_token, $token_data, ['ID' => $get_token->ID, 'active' => 1]);
+                        } else {
+                            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- WordPress has no storage API for this plugin-owned token table.
+                            $saved = $wpdb->insert($wpdb->cfgp_rest_access_token, $token_data);
+                        }
+                        if (!$saved) {
+                            return ['data' => array_merge(self::$return, ['error_message' => __('Could not issue an access token.', 'cf-geoplugin')]), 'status' => 503];
+                        }
                     }
 
                     return [
@@ -359,19 +406,46 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
     /**
      * Legacy AJAX wrapper for public API authentication.
      */
+    private static function secure_external_request()
+    {
+        return is_ssl() || (CFGP_U::api_site_host() === 'localhost'
+            && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true));
+    }
+
+    private static function lookup_header_parameters($key, $authorization, array $query)
+    {
+        return [
+            'api_key' => $key,
+            'access_token' => is_string($authorization) && preg_match('/^Bearer ([a-z0-9_]+)$/iD', $authorization, $match) ? $match[1] : '',
+            'ip' => $query['ip'] ?? '',
+            'base_currency' => $query['base_currency'] ?? '',
+        ];
+    }
+
+    private function ajax_external_parameters($allowed, $lookup = false)
+    {
+        $method = $_SERVER['REQUEST_METHOD'] ?? '';
+        if (!self::secure_external_request() || ($method !== 'POST' && !($lookup && $method === 'GET'))) {
+            wp_send_json(['error' => true, 'code' => 403, 'error_message' => __('Use HTTPS POST for external app requests.', 'cf-geoplugin')], 403);
+        }
+        $input = $_POST;
+        if ($method === 'GET') {
+            $input = self::lookup_header_parameters(
+                $_SERVER['HTTP_X_CFGP_API_KEY'] ?? '', $_SERVER['HTTP_AUTHORIZATION'] ?? '', $_GET
+            );
+        }
+        $parameters = [];
+        foreach ($allowed as $field) {
+            $parameters[$field] = $this->sanitize_public_api_parameter(isset($input[$field]) && is_string($input[$field]) ? wp_unslash($input[$field]) : '');
+        }
+        return $parameters;
+    }
+
     public function ajax__authenticate()
     {
-        $allowed = ['api_key', 'secret_key', 'app_name'];
-        $parameters = [];
+        $result = $this->authenticate($this->ajax_external_parameters(['api_key', 'secret_key', 'app_name']));
 
-        foreach ($allowed as $field) {
-            if (isset($_REQUEST[$field])) {
-                $parameters[$field] = CFGP_U::request_string($field);
-            }
-        }
-
-        $result = $this->authenticate($parameters);
-
+        nocache_headers();
         wp_send_json($result['data'], $result['status']);
     }
 
@@ -397,18 +471,21 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
         $api_key    = get_option(CFGP_NAME . '-ID');
         $secret_key = CFGP_REST::get('secret_key');
 
-        if ($api_key == $GET['api_key']) {
+        if (is_string($api_key) && $api_key !== '' && is_string($secret_key) && $secret_key !== '' && is_string($GET['api_key'] ?? null) && hash_equals($api_key, $GET['api_key']) && is_string($GET['access_token'] ?? null) && $GET['access_token'] !== '') {
             global $wpdb;
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to read plugin-owned REST access token rows using prepared values.
             $confirm_token = $wpdb->get_row($wpdb->prepare(
-                "SELECT ID, token, lookup FROM {$wpdb->cfgp_rest_access_token} WHERE secret_key = %s AND token = %s",
+                "SELECT ID, token, lookup, date_created FROM {$wpdb->cfgp_rest_access_token} WHERE secret_key = %s AND token = %s AND active = 1",
                 $secret_key,
                 $GET['access_token']
             ));
 
-            if (isset($confirm_token->ID)) {
-                $api = CFGP_API::lookup($GET['ip'], $GET);
+            if (isset($confirm_token->ID) && hash_equals($confirm_token->token, $GET['access_token']) && self::token_is_current($confirm_token)) {
+                if (empty($GET['ip']) || !is_string($GET['ip']) || CFGP_IP::filter($GET['ip']) === false) {
+                    return ['data' => array_merge(self::$return, ['code' => 400, 'error_message' => __('A valid IP address is required.', 'cf-geoplugin')]), 'status' => 400];
+                }
+                $api = CFGP_API::lookup($GET['ip'] ?? '', $GET + ['report_errors' => true]);
 
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required to update plugin-owned REST access token usage counters.
                 $wpdb->update(
@@ -427,8 +504,21 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                     ]
                 );
 
+                if (!empty($api['error']) || empty($api['ip'])) {
+                    $status = (int)($api['status'] ?? 503);
+                    $status = $status >= 400 && $status <= 599 ? $status : 503;
+                    return [
+                        'data' => array_merge(self::$return, $api, [
+                            'error' => true,
+                            'error_message' => $api['error_message'] ?? $api['message'] ?? __('Geolocation is unavailable.', 'cf-geoplugin'),
+                            'code' => $api['code'] ?? $status,
+                        ]),
+                        'status' => $status,
+                    ];
+                }
+
                 return [
-                    'data' => array_merge($api, self::$return, [
+                    'data' => array_merge(self::$return, $api, [
                         'error'         => false,
                         'error_message' => null,
                         'code'          => 200,
@@ -458,26 +548,10 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
      */
     public function ajax__lookup()
     {
-        $allowed = ['api_key', 'access_token', 'ip', 'base_currency'];
-        $parameters = [];
+        $result = $this->lookup($this->ajax_external_parameters(['api_key', 'access_token', 'ip', 'base_currency'], true));
 
-        foreach ($allowed as $field) {
-            $parameters[$field] = CFGP_U::request_string($field);
-        }
-
-        $result = $this->lookup($parameters);
-
+        nocache_headers();
         wp_send_json($result['data'], $result['status']);
-    }
-
-    /*
-     * AJAX RESPONSE: Bad license error
-     */
-    public function ajax__license_error()
-    {
-        wp_send_json(array_merge(self::$return, [
-            'error_message' => __('You do not have the appropriate CF GeoPlugin license. REST API is allowed only for the BUSINESS LICENSE.', 'cf-geoplugin'),
-        ]), 400);
     }
 
     /*
@@ -560,22 +634,10 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                             'code'          => 'not_authorized',
                             'error_message' => __('You are not authorized to access this information.', 'cf-geoplugin'),
                             'status'        => 404,
-                        ]);
+                        ], 404);
                     }
 
-                    $callback = CFGP_U::api(false, CFGP_Defaults::API_RETURN);
-
-                    foreach ($callback as $key => $value) {
-                        if (in_array(
-                            $key,
-                            ['zip', 'timezoneName'],
-                            true
-                        )) {
-                            unset($callback[$key]);
-                        }
-                    }
-
-                    return new WP_REST_Response($callback);
+                    return new WP_REST_Response(CFGP_U::public_geolocation());
                 },
                 'args' => [
                     'key' => [
@@ -599,16 +661,19 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                             'code'          => 'not_authorized',
                             'error_message' => __('You are not authorized to access this information.', 'cf-geoplugin'),
                             'status'        => 404,
-                        ]);
+                        ], 404);
+                    }
+
+                    $values = CFGP_U::public_geolocation();
+                    $field = $data->get_param('pharam');
+                    if (!is_string($field) || !array_key_exists($field, $values)) {
+                        return new WP_REST_Response(['error' => true, 'code' => 'field_not_available'], 404);
                     }
 
                     return new WP_REST_Response([
-                        'response'      => CFGP_U::api($data->get_param('pharam') ?? ''),
+                        'response'      => $values[$field],
                         'error'         => CFGP_U::api('error'),
-                        'error_message' => CFGP_U::api('error_message'),
-                        'lookup'        => CFGP_U::api('available_lookup'),
                         'status'        => CFGP_U::api('status'),
-                        'runtime'       => CFGP_U::api('runtime'),
                     ]);
                 },
                 'args' => [
@@ -633,7 +698,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                 'permission_callback' => '__return_true',
                 'callback'            => function (WP_REST_Request $data) {
 
-                    header('Cache-Control: max-age=900, must-revalidate');
+                    header('Cache-Control: private, no-store');
 
                     $transient_id = sanitize_text_field($data->get_param('nonce'));
                     $type         = sanitize_text_field($data->get_param('type'));
@@ -653,7 +718,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                     }
 
                     // Check if the transient exists
-                    if ($data = CFGP_DB_Cache::get('cfgp-' . $transient_id)) {
+                    if ($data = CFGP_U::public_cache_entry($transient_id, 'shortcode')) {
                         $content   = wp_kses_post($data['content']);
                         $default   = wp_kses_post($data['default']);
                         $shortcode = sanitize_text_field($data['shortcode']);
@@ -664,7 +729,6 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                         // Secret Key do not match
                         if (CFGP_U::CACHE_KEY() !== $key) {
-                            CFGP_DB_Cache::delete('cfgp-' . $transient_id);
                             header_remove('Cache-Control');
 
                             return new WP_REST_Response([
@@ -677,7 +741,6 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                         // If shortcode and transient do not match
                         if ($hash !== $transient_id || $shortcode !== $type) {
-                            CFGP_DB_Cache::delete('cfgp-' . $transient_id);
                             header_remove('Cache-Control');
 
                             return new WP_REST_Response([
@@ -726,7 +789,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                         // Apply wp_kses to the processed shortcode string
                         $output = wp_kses(
-                            do_shortcode($shortcode_str),
+                            CFGP_U::render_public_shortcodes($shortcode_str),
                             CFGP_U::allowed_html_tags_for_page()
                         );
 
@@ -775,7 +838,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                 'permission_callback' => '__return_true',
                 'callback'            => function (WP_REST_Request $data) {
 
-                    header('Cache-Control: max-age=900, must-revalidate');
+                    header('Cache-Control: private, no-store');
 
                     // Stop on the bad request
                     if (CFGP_U::request_string('action') != 'cf_geoplugin_banner_cache') {
@@ -793,7 +856,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                     // Stop if transient not exists
                     $transient_id = CFGP_U::request_string('nonce');
-                    $data         = CFGP_DB_Cache::get('cfgp-' . $transient_id);
+                    $data         = CFGP_U::public_cache_entry($transient_id, 'banner');
 
                     if (!$data) {
                         header_remove('Cache-Control');
@@ -808,7 +871,6 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                     // Stop if hidden key not exists
                     if (sanitize_text_field($data['key']) !== CFGP_U::CACHE_KEY()) {
-                        CFGP_DB_Cache::delete('cfgp-' . $transient_id);
                         header_remove('Cache-Control');
 
                         return new WP_REST_Response([
@@ -821,7 +883,6 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                     // Let's keep proper transient
                     if (sanitize_text_field($data['hash']) !== $transient_id) {
-                        CFGP_DB_Cache::delete('cfgp-' . $transient_id);
                         header_remove('Cache-Control');
 
                         return new WP_REST_Response([
@@ -858,29 +919,6 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                         ));
                     }
 
-                    // Reassign taxonomy to post meta
-                    foreach ([
-                        'cf-geoplugin-country' => 'cfgp-banner-location-country',
-                        'cf-geoplugin-region'  => 'cfgp-banner-location-region',
-                        'cf-geoplugin-city'    => 'cfgp-banner-location-city',
-                    ] as $get_post_terms => $update_post_meta) {
-                        if ($all_terms = wp_get_post_terms($setup['id'], $get_post_terms, ['fields' => 'all'])) {
-                            $tax_collection = [];
-
-                            foreach ($all_terms as $i => $fetch) {
-                                $tax_collection[] = $fetch->slug;
-                            }
-
-                            if (!empty($tax_collection)) {
-                                update_post_meta($setup['id'], $update_post_meta, $tax_collection);
-                            } else {
-                                delete_post_meta($setup['id'], $update_post_meta);
-                            }
-                            wp_set_post_terms($setup['id'], '', $get_post_terms);
-                            $tax_collection = null;
-                        }
-                    }
-
                     $exact = CFGP_U::request_int('exact');
 
                     $posts_per_page = absint($setup['posts_per_page']);
@@ -914,7 +952,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 						WHERE
 							`banner`.`ID` = %d
 							AND `banner`.`post_type` = 'cf-geoplugin-banner'
-							AND `post_status` = 'publish'
+							AND `post_status` = 'publish' AND `banner`.`post_password` = ''
 							AND (`c`.`meta_value` LIKE %s OR `c`.`meta_value` IS NULL)
 							AND (`r`.`meta_value` LIKE %s OR `r`.`meta_value` IS NULL)
 							AND (`s`.`meta_value` LIKE %s OR `s`.`meta_value` IS NULL)
@@ -929,8 +967,8 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                     $content = '';
                     $save    = null;
 
-                    if ($post) {
-                        $post->post_content = do_shortcode($post->post_content);
+                    if ($post && CFGP_Geo_Banner::legacy_rules_match($post->ID, $country, $region, $city)) {
+                        $post->post_content = CFGP_U::render_public_shortcodes($post->post_content);
                         $post->post_content = CFGP_U::the_content($post->post_content);
                         $save               = $post->post_content;
                     }
@@ -942,7 +980,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
                     // Format defaults
                     if (!empty($cont) && empty($content)) {
-                        $content = do_shortcode($cont);
+                        $content = CFGP_U::render_public_shortcodes($cont);
                         $content = CFGP_U::the_content($content);
                     }
 
@@ -995,15 +1033,20 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
      *
      * @return   (mixed)                   plugin option/s
      */
+    private static function settings_cache_key()
+    {
+        return CFGP_NETWORK_ADMIN ? 'rest-network-' . get_current_network_id() : 'rest-site-' . get_current_blog_id();
+    }
+
     public static function get($name = false, $default = null)
     {
         // Get cache
-        $get_option = CFGP_Cache::get('rest');
+        $get_option = CFGP_Cache::get(self::settings_cache_key());
 
         // If cache is empty, get from the database
         if (!$get_option) {
             $get_option = CFGP_Cache::set(
-                'rest',
+                self::settings_cache_key(),
                 wp_parse_args(
                     (CFGP_NETWORK_ADMIN ? get_site_option(CFGP_NAME . '-rest') : get_option(CFGP_NAME . '-rest')),
                     CFGP_Defaults::REST
@@ -1072,7 +1115,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
         }
 
         // Save to cache
-        CFGP_Cache::set('rest', $options);
+        CFGP_Cache::set(self::settings_cache_key(), $options);
 
         return apply_filters('cfgp/rest/set', $options, CFGP_Defaults::REST, $name_or_array, $value);
     }
@@ -1128,29 +1171,15 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
     */
     public static function table_exists($dry = false)
     {
-        static $cache = null;
+        static $cache = [];
         global $wpdb;
-
-        if (null === $cache || $dry) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct table existence check is required for the plugin-owned REST token table bootstrap.
-            if ($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->cfgp_rest_access_token}'") != $wpdb->cfgp_rest_access_token) {
-                if ($dry) {
-                    return false;
-                }
-
-                //	error_log(sprintf(__('The database table "%s" not exists! You can try to reactivate the Geo Controller to correct this error.', 'cf-geoplugin'), $wpdb->cfgp_seo_redirection));
-
-                $cache = false;
-            } else {
-                if ($dry) {
-                    return true;
-                }
-
-                $cache = true;
-            }
+        $table = $wpdb->cfgp_rest_access_token;
+        if ($dry || !isset($cache[$table])) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Check the plugin-owned token table before querying or installing it.
+            $cache[$table] = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
         }
 
-        return $cache;
+        return $cache[$table];
     }
 
     /*
@@ -1170,7 +1199,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
             // Install table
             $charset_collate = $wpdb->get_charset_collate();
             dbDelta("
-			CREATE TABLE IF NOT EXISTS {$wpdb->cfgp_rest_access_token} (
+			CREATE TABLE {$wpdb->cfgp_rest_access_token} (
 				ID bigint(20) NOT NULL AUTO_INCREMENT,
 				`secret_key` varchar(45) NOT NULL,
 				`token` varchar(65) NOT NULL,

@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 /**
@@ -81,6 +81,56 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         }
 
         return self::$cache[$key];
+    }
+
+    /**
+     * Read geolocation cache entries with their original expiration enforced.
+     *
+     * The lookup can recheck storage after acquiring a cross-request lock.
+     */
+    public static function get_geolocation($key)
+    {
+        $key = self::key($key);
+        if (self::has_redis()) {
+            return wp_cache_get($key, 'CFGP_DB_Cache', true);
+        }
+        global $wpdb;
+        $table = $wpdb->get_blog_prefix() . 'cfgp_cache';
+        if (!self::table_exists(false, $table)) {
+            return get_transient($key);
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name comes from the current WordPress blog prefix.
+        $value = $wpdb->get_var($wpdb->prepare("SELECT value FROM `" . esc_sql($table) . "` WHERE `key` = %s AND (expire = 0 OR expire > %d)", $key, time()));
+        return $value === null ? null : maybe_unserialize($value);
+    }
+
+    /**
+     * Refresh a geolocation entry on the current site's existing cache backend.
+     */
+    public static function set_geolocation($key, $value, $ttl)
+    {
+        $key = self::key($key);
+        if (self::has_redis()) {
+            wp_cache_set($key, $value, 'CFGP_DB_Cache', $ttl);
+            return;
+        }
+
+        global $wpdb;
+        $table = $wpdb->get_blog_prefix() . 'cfgp_cache';
+        if (!self::table_exists(false, $table)) {
+            set_transient($key, $value, $ttl);
+            return;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name comes from the current WordPress blog prefix.
+        $wpdb->query($wpdb->prepare(
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- WordPress 6.0 needs an escaped identifier built from its validated blog prefix.
+            "INSERT INTO `" . esc_sql($table) . "` (`key`, value, expire) VALUES (%s, %s, %d) ON DUPLICATE KEY UPDATE value = VALUES(value), expire = VALUES(expire)",
+            $key,
+            maybe_serialize($value),
+            time() + $ttl
+        ));
     }
 
     /*
@@ -259,7 +309,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
     public static function flush()
     {
 
-        if (self::has_redis()) {
+        if (self::has_redis() && function_exists('wp_cache_flush_group')) {
             wp_cache_flush_group('CFGP_DB_Cache');
         }
 
@@ -333,29 +383,21 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
      * Check is database table exists
      * @verson    1.0.0
      */
-    public static function table_exists($dry = false)
+    public static function table_exists($dry = false, $table = null)
     {
-        static $table_exists = null;
+        static $exists = [];
         global $wpdb;
-
-        if (null === $table_exists || $dry) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct table existence check is required for the plugin-owned cache table bootstrap.
-            if ($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->cfgp_cache}'") != $wpdb->cfgp_cache) {
-                if ($dry) {
-                    return false;
-                }
-
-                $table_exists = false;
-            } else {
-                if ($dry) {
-                    return true;
-                }
-
-                $table_exists = true;
+        $table = $table ?: $wpdb->cfgp_cache;
+        if ($dry || !isset($exists[$table])) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Discover the plugin-owned cache table.
+            $present = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
+            if ($dry) {
+                return $present;
             }
+            $exists[$table] = $present;
         }
 
-        return $table_exists;
+        return $exists[$table];
     }
 
     /*
@@ -375,7 +417,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
             // Install table
             $charset_collate = $wpdb->get_charset_collate();
             dbDelta("
-			CREATE TABLE IF NOT EXISTS {$wpdb->cfgp_cache} (
+			CREATE TABLE {$wpdb->cfgp_cache} (
 				`key` varchar(255) NOT NULL,
 				`value` longtext NOT NULL,
 				`expire` int(11) NOT NULL DEFAULT 0,

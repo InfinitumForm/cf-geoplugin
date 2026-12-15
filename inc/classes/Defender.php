@@ -12,9 +12,9 @@
  *
  * @version       2.0.0
  */
-// If someone try to called this file directly via URL, abort.
+// Prevent direct access.
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -39,6 +39,10 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
     public function tor_protection()
     {
         if (self::can_bypass_protection() || self::can_access_login_recovery()) {
+            return;
+        }
+
+        if (!self::has_geoapi_data()) {
             return;
         }
 
@@ -99,20 +103,15 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
             return;
         }
 
-        // Defender is disabled ???
+        // Skip protection when Defender is disabled.
         if (CFGP_Options::get('enable_defender', 0) == 0) {
             return;
         }
 
-        $ip = CFGP_U::api('ip');
-
-        // Block on error
-        if (empty($ip) || CFGP_U::api('error')) {
-            return;
-        }
+        $ip = CFGP_IP::get();
 
         // Whitelist IP addresses
-        $whitelist_ips = preg_split('/[,;\n|]+/', CFGP_Options::get('ip_whitelist'));
+        $whitelist_ips = preg_split('/[,;\n|]+/', CFGP_Options::get('ip_whitelist', '') ?? '');
         $whitelist_ips = array_map('trim', $whitelist_ips);
         $whitelist_ips = array_filter($whitelist_ips);
         $whitelist_ips = apply_filters('cfgp/defender/whitelist/ip', $whitelist_ips, $ip);
@@ -138,8 +137,7 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
 
         // Block Spam
         if (
-            CFGP_Options::get('enable_spam_ip', 0)
-            && CFGP_License::level(CFGP_Options::get('license_sku')) > 0
+            CFGP_Options::get('enable_spam_ip', 0) && self::has_geoapi_data()
         ) {
             if (CFGP_U::api('is_spam')) {
                 if (function_exists('http_response_code') && version_compare(PHP_VERSION, '5.4', '>=')) {
@@ -160,17 +158,20 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
             return false;
         }
 
-        // Let's block proxy
-        if (CFGP_Options::get('block_proxy', 0) && CFGP_U::api('is_proxy') == 1) {
-            return true;
-        }
-
-        // Explode all IP's and block them... Yeah baby!
+        // Local IP restrictions also apply when GeoAPI is unavailable.
         $ips = preg_split('/[,;\n|]+/', CFGP_Options::get('block_ip', '') ?? '');
         $ips = array_map('trim', $ips);
         $ips = array_filter($ips);
 
-        if (in_array(CFGP_U::api('ip'), $ips, true) !== false) {
+        if (in_array(CFGP_IP::get(), $ips, true)) {
+            return true;
+        }
+
+        if (!self::has_geoapi_data()) {
+            return false;
+        }
+
+        if (CFGP_Options::get('block_proxy', 0) && CFGP_U::api('is_proxy') == 1) {
             return true;
         }
 
@@ -234,8 +235,13 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
                 break;
         }
 
-        // Hey, we are all good. Right?
         return false;
+    }
+
+    private static function has_geoapi_data()
+    {
+        $ip = CFGP_U::api('ip');
+        return !CFGP_U::api('error') && is_string($ip) && rest_is_ip_address($ip);
     }
 
     /**
@@ -635,7 +641,7 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
      */
     private static function render_recovery_page()
     {
-        $action = esc_url(add_query_arg('cfgp_recovery', '1', home_url('/')));
+        $action = add_query_arg('cfgp_recovery', '1', home_url('/'));
         ?>
 <!doctype html>
 <html lang="en">
@@ -644,7 +650,7 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
 <main>
 <h1><?php esc_html_e('Recovery Login', 'cf-geoplugin'); ?></h1>
 <p><?php esc_html_e('Enter your one-time recovery token to continue to the WordPress login page.', 'cf-geoplugin'); ?></p>
-<form method="post" action="<?php echo $action; ?>" id="cfgp-recovery-form">
+<form method="post" action="<?php echo esc_url($action); ?>" id="cfgp-recovery-form">
 <label for="cfgp_recovery_token"><?php esc_html_e('Recovery token', 'cf-geoplugin'); ?></label>
 <input type="password" id="cfgp_recovery_token" name="cfgp_recovery_token" autocomplete="off" required>
 <button type="submit"><?php esc_html_e('Continue to login', 'cf-geoplugin'); ?></button>

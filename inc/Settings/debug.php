@@ -1,7 +1,7 @@
 <?php
 
 if (!defined('WPINC')) {
-    die("Don't mess with us.");
+    exit;
 }
 
 if (!defined('ABSPATH')) {
@@ -24,13 +24,48 @@ if (CFGP_U::dev_mode()) {
 $remove_tags = apply_filters('cfgp/debug/remove_tags', $remove_tags);
 
 $API = CFGP_Cache::get('API');
+$request_rows = [];
+$inspect_lookup = static function ($args, $url) use (&$request_rows) {
+    if (rtrim((string) wp_parse_url($url, PHP_URL_PATH), '/') !== '/v3'
+        || ($args['user-agent'] ?? '') !== 'Geo-Controller/' . CFGP_VERSION) {
+        return $args;
+    }
 
-if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
-    $API = $NEW_API;
+    $fields = array_fill_keys(['ip', 'server_ip', 'timestamp', 'referer', 'version', 'base_convert', 'dns', 'spam_check', 'reverse'], true);
+    parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
+    $body = $args['body'] ?? [];
+    if (is_string($body)) {
+        parse_str($body, $body);
+    }
+    $data = array_merge($query, is_array($body) ? $body : []);
+    $rows = array_filter(array_intersect_key($data, $fields), 'is_scalar');
+    $masked = __('Masked', 'cf-geoplugin');
+    if (!empty($data['license'])) {
+        $rows['license'] = $masked;
+    }
+    foreach ((array) ($args['headers'] ?? []) as $name => $value) {
+        if (!empty($value) && in_array(strtolower((string) $name), [
+            'x-cfgp-installation-token', 'x-cfgp-license-activation-id', 'x-cfgp-license-proof',
+            'x-cfgp-renewal-activation-id', 'x-cfgp-renewal-fingerprint', 'x-cfgp-developer-authorization',
+        ], true)) {
+            $rows[$name] = $masked;
+        }
+    }
+    $request_rows[] = $rows;
+    return $args;
+};
+add_filter('http_request_args', $inspect_lookup, PHP_INT_MAX, 2);
+try {
+    $lookup_ip = CFGP_U::request_string('cfgp_lookup');
+    if ($lookup_ip !== '' && ($NEW_API = CFGP_API::lookup($lookup_ip))) {
+        $API = $NEW_API;
+    }
+} finally {
+    remove_filter('http_request_args', $inspect_lookup, PHP_INT_MAX);
 }
 
 ?>
-<div class="wrap cfgp-wrap" id="<?php echo esc_attr(sanitize_text_field($_GET['page'] ?? null)); ?>">
+<div class="wrap cfgp-wrap" id="<?php echo esc_attr(sanitize_text_field(wp_unslash($_GET['page'] ?? null))); ?>">
 	<h1 class="wp-heading-inline"><i class="cfa cfa-globe"></i> <?php esc_html_e('Debug', 'cf-geoplugin'); ?></h1>
     <hr class="wp-header-end">
     <div id="post">
@@ -64,11 +99,7 @@ if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
                         
 						<?php do_action('cfgp/debug/tab-panel/before'); ?>
                         <div class="cfgp-tab-panel cfgp-tab-panel-active" id="recived-data">
-                        <p><?php echo wp_kses_post(sprintf(
-                            /* translators: %s: plugin version. */
-                            __('Information that the Geo Controller API ver.%s receives', 'cf-geoplugin'),
-                            esc_html(CFGP_VERSION)
-                        )); ?></p>
+                        <p><?php esc_html_e('Location data available to Geo Controller from the API or cache.', 'cf-geoplugin'); ?></p>
                         <?php if ($API) : ?>
                             <table class="wp-list-table widefat fixed striped table-view-list posts table-cf-geoplugin-debug-recived-data">
                                 <thead>
@@ -81,7 +112,8 @@ if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
                                     <?php foreach (apply_filters('cfgp/table/debug', array_merge(
                                         ['cfgeo_flag' => CFGP_U::admin_country_flag($API['country_code'] ?? null)],
                                         $API
-                                    ), $API) as $key => $value) : if (in_array($key, $remove_tags, true)) {
+                                    ), $API) as $key => $value) : if (in_array($key, $remove_tags, true) || in_array($key, ['license_hash', 'request_url'], true)
+                                        || ($key !== 'cfgeo_flag' && !array_key_exists($key, CFGP_Defaults::API_RETURN))) {
                                         continue;
                                     } ?>
                                     <tr>
@@ -111,7 +143,7 @@ if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
                         </div>
                         
                         <div class="cfgp-tab-panel" id="sent-data">
-							<p><?php esc_html_e('This request information is sent to the Geo Controller API to perform the lookup. IP-based geolocation is approximate and can be affected by VPNs, proxies, mobile networks and CDNs.', 'cf-geoplugin'); ?></p>
+							<p><?php esc_html_e('This table shows the parameters used for GeoAPI requests. Cached lookups may not initiate a new request.', 'cf-geoplugin'); ?></p>
                             <p><?php echo wp_kses_post(sprintf(
                                 /* translators: %s: link to the privacy policy. */
 								__('For information about how data is handled, please read the %s.', 'cf-geoplugin'),
@@ -127,70 +159,52 @@ if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
-                                        <td><strong><?php esc_html_e('IP', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(CFGP_U::request_string('cfgp_lookup', CFGP_IP::get())); ?></td>
-                                        <td><?php esc_html_e('Your or Visitor\'s IP Address', 'cf-geoplugin'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong><?php esc_html_e('Timestamp', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(CFGP_TIME); ?></td>
-                                        <td><?php esc_html_e('Server Current Unix Timestamp', 'cf-geoplugin'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong><?php esc_html_e('SIP', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(CFGP_IP::server()) . (CFGP_U::proxy() ? ' <strong><a class="text-danger" href="'.esc_url(admin_url('admin.php?page=cf-geoplugin-settings')).'">('.esc_html__('Proxy Enabled', 'cf-geoplugin').')</a></strong> ' : ''); ?></td>
-                                        <td><?php esc_html_e('Server IP Address', 'cf-geoplugin'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong><?php esc_html_e('Host', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(CFGP_U::get_host(true)); ?></td>
-                                        <td><?php esc_html_e('Server Host Name', 'cf-geoplugin'); ?></td>
-                                    </tr>
-									<tr>
-                                        <td><strong><?php esc_html_e('Email', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(get_bloginfo('admin_email')); ?></td>
-                                        <td><?php esc_html_e('Admin e-mail address.', 'cf-geoplugin'); ?> <?php esc_html_e('Only reason why we collect your email address is because plugin support and robot prevention. Your email address will NOT be spammed or shared with 3rd party in any case and you can any time request from us on email <a href="mailto:support@wpgeocontroller.com">support@wpgeocontroller.com</a> to remove your all personal data from our system by GDPR rules.', 'cf-geoplugin'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong><?php esc_html_e('Plugin Version', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(CFGP_VERSION); ?></td>
-                                        <td><?php esc_html_e('Geo Controller Version', 'cf-geoplugin'); ?></td>
-                                    </tr>
-									<tr>
-                                        <td><strong><?php esc_html_e('WordPress Version', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(get_bloginfo('version')); ?></td>
-                                        <td><?php esc_html_e('We use the WordPress version for statistics and debugging.', 'cf-geoplugin'); ?></td>
-                                    </tr>
-									<tr>
-                                        <td><strong><?php esc_html_e('Spam Check', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(((
-                                            CFGP_Options::get('enable_spam_ip', 0)
-                                            && CFGP_Options::get('enable_defender', 0)
-                                            && CFGP_License::level(CFGP_Options::get('license_sku')) > 0
-                                        ) ? 'true' : 'false')); ?></td>
-                                        <td><?php esc_html_e('Sends a parameter that triggers a spam check on the site.', 'cf-geoplugin'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong><?php esc_html_e('License', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php
-                                            if (CFGP_DEFENDER_ACTIVATED) {
-                                                echo esc_html(get_option('cf_geo_defender_api_key'));
-                                            } else {
-                                                echo esc_html(CFGP_Options::get('license_key'));
+                                    <?php
+                                    $host = CFGP_U::api_site_host();
+                                    $masked = __('Masked', 'cf-geoplugin');
+                                    $parameters = [
+                                        'ip'           => [$API['ip'] ?? CFGP_Cache::get('IP'), __('IP address being looked up.', 'cf-geoplugin')],
+                                        'server_ip'    => [CFGP_IP::server(), __('Server IP address.', 'cf-geoplugin')],
+                                        'timestamp'    => [CFGP_TIME, __('Request timestamp.', 'cf-geoplugin')],
+                                        'referer'      => [$host, __('Configured site host.', 'cf-geoplugin')],
+                                        'version'      => [CFGP_VERSION, __('Plugin version.', 'cf-geoplugin')],
+                                        'base_convert' => [CFGP_Options::get('base_currency', 'USD'), __('Base currency.', 'cf-geoplugin')],
+                                        'dns'          => [CFGP_Options::get('enable_dns_lookup') ? 'true' : 'false', __('Include DNS and ISP information.', 'cf-geoplugin')],
+                                        'spam_check'   => [CFGP_Options::get('enable_spam_ip', 0) && CFGP_Options::get('enable_defender', 0) ? 'true' : 'false', __('Check the IP blacklist.', 'cf-geoplugin')],
+                                    ];
+                                    if (CFGP_U::is_plugin_active('woocommerce/woocommerce.php') && CFGP_Options::get('enable-woocommerce', 0)) {
+                                        $parameters['base_convert'][0] = get_option('woocommerce_currency') ?? $parameters['base_convert'][0];
+                                    }
+
+                                    $credential_info = __('Credential value is hidden.', 'cf-geoplugin');
+                                    $rows = end($request_rows);
+                                    if ($rows === false) {
+                                        $rows = [];
+                                        $legacy_license = get_option('cf_geo_defender_api_key');
+                                        if (!in_array($legacy_license, [null, false, ''], true)) {
+                                            $rows['license'] = $masked;
+                                        }
+                                        if (CFGP_API_Installation::token($host, CFGP_API_Installation::ENDPOINT)) {
+                                            $rows['X-CFGP-Installation-Token'] = $masked;
+                                            $license = CFGP_License::get();
+                                            if (preg_match('/^[1-9][0-9]{0,19}$/D', (string) ($license['id'] ?? ''))
+                                                && !empty($license['key']) && (empty($license['domain']) || $license['domain'] === $host)) {
+                                                $rows['X-CFGP-License-Activation-ID'] = $masked;
+                                                $rows['X-CFGP-License-Proof'] = $masked;
                                             }
-?></td>
-                                        <td>
-											<?php esc_html_e('Geo Controller License Key', 'cf-geoplugin'); ?>
-											<?php
-    if (CFGP_DEFENDER_ACTIVATED) {
-        esc_html_e('Lifetime', 'cf-geoplugin');
-    } else {
-        echo (!empty(CFGP_License::expire_date()) ? '<br><small>('.esc_html__('License Expire', 'cf-geoplugin') . ': <b>' . esc_html(date('r', strtotime(CFGP_License::expire_date()))).'</b>)</small>' : '');
-    }
-?>
-										</td>
-                                    </tr>
+                                        }
+                                    }
+                                    foreach ($rows as $name => $value) {
+                                        $parameters[$name] = [$value, $parameters[$name][1] ?? ($value === $masked ? $credential_info : '')];
+                                    }
+                                    foreach ($parameters as $name => [$value, $info]) :
+                                        ?>
+                                        <tr>
+                                            <td><strong><?php echo esc_html($name); ?></strong></td>
+                                            <td><?php echo esc_html((string) $value); ?></td>
+                                            <td><?php echo esc_html($info); ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
                                 </tbody>
                             </table>
                             
@@ -208,7 +222,7 @@ if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
                                 <tbody>
                                 	<tr>
                                         <td><strong><?php esc_html_e('Plugin ID', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(CFGP_U::ID()); ?></td>
+                                        <td><?php esc_html_e('Masked', 'cf-geoplugin'); ?></td>
                                     </tr>
                                     <tr>
                                         <td><strong><?php esc_html_e('Plugin installed', 'cf-geoplugin'); ?></strong></td>
@@ -217,7 +231,7 @@ if ($NEW_API = CFGP_API::lookup(CFGP_U::request_string('cfgp_lookup'))) {
 
 if ($plugin_installed && is_array($plugin_installed)) {
     $plugin_installed = array_shift($plugin_installed);
-    echo esc_html(date(CFGP_DATE_TIME_FORMAT, strtotime($plugin_installed)));
+    echo esc_html(wp_date(CFGP_DATE_TIME_FORMAT, strtotime($plugin_installed)));
 } else {
     $plugin_installed = null;
     echo '-';
@@ -233,7 +247,7 @@ if ($plugin_activation && is_array($plugin_activation)) {
     $plugin_activation = end($plugin_activation);
 
     if ($plugin_activation != $plugin_installed) {
-        echo esc_html(date(CFGP_DATE_TIME_FORMAT, strtotime($plugin_activation)));
+        echo esc_html(wp_date(CFGP_DATE_TIME_FORMAT, strtotime($plugin_activation)));
     } else {
         echo '-';
     }
@@ -294,15 +308,11 @@ if ($plugin_activation && is_array($plugin_activation)) {
                                         <td><?php echo(CFGP_MULTISITE ? esc_html__('Enabled', 'cf-geoplugin') : esc_html__('Disabled', 'cf-geoplugin')); ?></td>
                                     </tr>
                                     <tr>
-                                        <td><strong><?php esc_html_e('Admin email', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(get_bloginfo('admin_email')); ?></td>
-                                    </tr>
-                                    <tr>
                                         <td><strong><?php esc_html_e('Encoding for pages and feeds', 'cf-geoplugin'); ?></strong></td>
                                         <td><?php echo esc_html(get_bloginfo('charset')); ?></td>
                                     </tr>
                                     <tr>
-                                        <td><strong><?php esc_html_e('WordPress version', 'cf-geoplugin'); ?></strong></td>
+                                        <td><strong><?php esc_html_e('Local WordPress version', 'cf-geoplugin'); ?></strong></td>
                                         <td><?php echo esc_html(get_bloginfo('version')); ?></td>
                                     </tr>
                                     <tr>
@@ -315,7 +325,7 @@ if ($plugin_activation && is_array($plugin_activation)) {
                                     </tr>
                                     <tr>
                                         <td><strong><?php esc_html_e('Server time', 'cf-geoplugin'); ?></strong></td>
-                                        <td><?php echo esc_html(date('r')); ?></td>
+                                        <td><?php echo esc_html(wp_date('r')); ?></td>
                                     </tr>
                                     <tr>
                                         <td><strong><?php esc_html_e('WordPress directory path', 'cf-geoplugin'); ?></strong></td>
