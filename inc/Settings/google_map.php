@@ -192,15 +192,21 @@ $copy_allowed_html = [
                         </div>
                         
                         <div class="cfgp-tab-panel" id="preview"><?php
-                            echo do_shortcode('[cfgeo_map width="100%" height="600px" longitude="'.$API['longitude'].'" latitude="'.$API['latitude'].'"]
+                            $map_text = static function ($value) {
+                                return strtr(esc_html($value ?? ''), ['[' => '&#91;', ']' => '&#93;']);
+                            };
+                            $longitude = is_numeric($API['longitude'] ?? null) ? esc_attr($API['longitude']) : '';
+                            $latitude = is_numeric($API['latitude'] ?? null) ? esc_attr($API['latitude']) : '';
+
+                            echo do_shortcode('[cfgeo_map width="100%" height="600px" longitude="'.$longitude.'" latitude="'.$latitude.'"]
 								<address>
-									<strong><big>'.CFGP_U::admin_country_flag($API['country_code']).' '.$API['ip'].'</big></strong><br /><br />
-									'.$API['city'].'<br />
-									'.$API['region'].(!empty($API['region_code']) ? ' ('.$API['region_code'].')' : '').'<br />
-									'.$API['country'].'<br />
-									'.$API['continent'].(!empty($API['country_code']) ? ' ('.$API['country_code'].')' : '').'<br /><br />
-									'.$API['longitude'].', '.$API['latitude'].'<br /><br />
-									'.$API['timezone'].'
+									<strong><big>'.CFGP_U::admin_country_flag($API['country_code'] ?? null).' '.$map_text($API['ip'] ?? null).'</big></strong><br /><br />
+									'.$map_text($API['city'] ?? null).'<br />
+									'.$map_text($API['region'] ?? null).(!empty($API['region_code']) ? ' ('.$map_text($API['region_code']).')' : '').'<br />
+									'.$map_text($API['country'] ?? null).'<br />
+									'.$map_text($API['continent'] ?? null).(!empty($API['country_code']) ? ' ('.$map_text($API['country_code']).')' : '').'<br /><br />
+									'.$map_text(($API['longitude'] ?? '').', '.($API['latitude'] ?? '')).'<br /><br />
+									'.$map_text($API['timezone'] ?? null).'
 								</address>
 							[/cfgeo_map]');
 ?></div>

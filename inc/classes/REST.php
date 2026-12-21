@@ -984,7 +984,7 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                         $content = CFGP_U::the_content($content);
                     }
 
-                    $return['response'] = $content;
+                    $return['response'] = wp_kses_post($content);
 
                     return new WP_REST_Response(array_merge(
                         $return,

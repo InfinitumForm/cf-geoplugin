@@ -5,7 +5,7 @@ Tags: geolocation, geotargeting, geoip, woocommerce, redirect
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 9.1.0
+Stable tag: 9.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Commercial: https://wpgeocontroller.com/
@@ -241,6 +241,12 @@ Start with the [documentation](https://wpgeocontroller.com/documentation). If th
 
 == Changelog ==
 
+= 9.1.1 =
+* Harden public geolocation and cached shortcode and banner responses by limiting exposed fields and validating cached content before rendering.
+* Escape geo placeholders for their HTML text, attribute, or URL context. Validate URL protocols and skip executable contexts.
+* Limit geo placeholder processing to HTML responses and respect output buffers owned by other plugins.
+* Keep Defender recovery cookies compatible with PHP 7.0 through 7.2.
+
 = 9.1.0 =
 * Send geolocation requests over HTTPS with POST by default.
 * Keep serving valid cached locations when the daily quota is exhausted or the API is temporarily unavailable.
@@ -313,8 +319,11 @@ Start with the [documentation](https://wpgeocontroller.com/documentation). If th
 
 == Upgrade Notice ==
 
+= 9.1.1 =
+Geo placeholders now use context-aware escaping and URL validation. Public geolocation and cache responses are hardened, and Defender recovery cookies support PHP 7.0 through 7.2.
+
 = 9.1.0 =
-Geolocation uses HTTPS POST by default. Existing settings, subscriptions, and valid location caches carry forward. GeoAPI lookups are enabled by default without a separate connection step. Previously saved explicit disconnection preferences are preserved. The free service allowance requires no paid subscription.
+Geolocation defaults to HTTPS POST. Settings, subscriptions, and valid location caches carry forward. GeoAPI lookups are on by default without a connection step. Saved opt-outs still apply. The free allowance requires no paid subscription.
 
 = 9.0.9 =
 * Improved API security and authorization.

@@ -1,5 +1,11 @@
 == Changelog ==
 
+= 9.1.1 =
+* Harden public geolocation and cached shortcode and banner responses by limiting exposed fields and validating cached content before rendering.
+* Escape geo placeholders for their HTML text, attribute, or URL context. Validate URL protocols and skip executable contexts.
+* Limit geo placeholder processing to HTML responses and respect output buffers owned by other plugins.
+* Keep Defender recovery cookies compatible with PHP 7.0 through 7.2.
+
 = 9.1.0 =
 * Default to HTTPS POST for geolocation and protect license credentials from URLs.
 * Persist quota exhaustion and honor server reset and retry instructions while serving valid cached locations.

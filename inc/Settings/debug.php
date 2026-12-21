@@ -197,7 +197,7 @@ try {
                                     foreach ($rows as $name => $value) {
                                         $parameters[$name] = [$value, $parameters[$name][1] ?? ($value === $masked ? $credential_info : '')];
                                     }
-                                    foreach ($parameters as $name => [$value, $info]) :
+                                    foreach ($parameters as $name => list($value, $info)) :
                                         ?>
                                         <tr>
                                             <td><strong><?php echo esc_html($name); ?></strong></td>
@@ -421,15 +421,21 @@ if ($plugin_activation && is_array($plugin_activation)) {
                         <?php if (CFGP_Options::get('enable_gmap', 0)): ?>
                         <div class="cfgp-tab-panel" id="google-map">
                         <?php
-                            echo do_shortcode('[cfgeo_map width="100%" height="600px" longitude="'.esc_attr($API['longitude'] ?? null).'" latitude="'.esc_attr($API['latitude'] ?? null).'"]
+                            $map_text = static function ($value) {
+                                return strtr(esc_html($value ?? ''), ['[' => '&#91;', ']' => '&#93;']);
+                            };
+                            $longitude = is_numeric($API['longitude'] ?? null) ? esc_attr($API['longitude']) : '';
+                            $latitude = is_numeric($API['latitude'] ?? null) ? esc_attr($API['latitude']) : '';
+
+                            echo do_shortcode('[cfgeo_map width="100%" height="600px" longitude="'.$longitude.'" latitude="'.$latitude.'"]
 								<address>
-									<strong><big>'.CFGP_U::admin_country_flag($API['country_code'] ?? null).' '.esc_html($API['ip'] ?? null).'</big></strong><br /><br />
-									'.esc_html($API['city'] ?? null).'<br />
-									'.esc_html($API['region'] ?? null).(!empty($API['region_code'] ?? null) ? ' ('.$API['region_code'] ?? null.')' : '').'<br />
-									'.esc_html($API['country'] ?? null).'<br />
-									'.esc_html($API['continent'] ?? null).(!empty($API['country_code'] ?? null) ? ' ('.esc_html($API['country_code'] ?? null).')' : '').'<br /><br />
-									'.esc_html(($API['longitude'] ?? null).', '.($API['latitude'] ?? null)).'<br /><br />
-									'.esc_html($API['timezone'] ?? null).'
+									<strong><big>'.CFGP_U::admin_country_flag($API['country_code'] ?? null).' '.$map_text($API['ip'] ?? null).'</big></strong><br /><br />
+									'.$map_text($API['city'] ?? null).'<br />
+									'.$map_text($API['region'] ?? null).(!empty($API['region_code']) ? ' ('.$map_text($API['region_code']) : '').'<br />
+									'.$map_text($API['country'] ?? null).'<br />
+									'.$map_text($API['continent'] ?? null).(!empty($API['country_code']) ? ' ('.$map_text($API['country_code']).')' : '').'<br /><br />
+									'.$map_text(($API['longitude'] ?? '').', '.($API['latitude'] ?? '')).'<br /><br />
+									'.$map_text($API['timezone'] ?? null).'
 								</address>
 							[/cfgeo_map]');
                             ?>

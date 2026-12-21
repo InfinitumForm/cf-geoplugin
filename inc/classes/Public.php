@@ -558,9 +558,14 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
             return;
         }
 
-        if (ob_start(function ($content, $phase) {
+        $flushed = false;
+        if (ob_start(function ($content, $phase) use (&$flushed) {
             try {
-                return $this->output_buffer_callback($content);
+                if (!($phase & PHP_OUTPUT_HANDLER_FINAL)) {
+                    $flushed = true;
+                }
+                // A flushed fragment can end inside an attribute or raw-text element.
+                return $flushed ? $content : $this->output_buffer_callback($content);
             } finally {
                 // Clear ownership even if another component ends this buffer.
                 if ($phase & PHP_OUTPUT_HANDLER_FINAL) {
@@ -596,7 +601,8 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
 
         foreach (headers_list() as $header) {
             if (stripos($header, 'Content-Disposition: attachment') === 0
-                || (stripos($header, 'Content-Type:') === 0 && stripos($header, 'text/html') === false)) {
+                || (stripos($header, 'Content-Type:') === 0
+                    && strtolower(trim(explode(';', substr($header, 13), 2)[0])) !== 'text/html')) {
                 return $content;
             }
         }
@@ -615,25 +621,246 @@ if (!class_exists('CFGP_Public', false)) : class CFGP_Public extends CFGP_Global
                     continue;
                 }
                 if (is_scalar($value)) {
-                    $tokens['%%' . $key . '%%'] = esc_html((string)$value);
+                    $tokens['%%' . $key . '%%'] = (string)$value;
                 }
             }
         }
 
-        if (empty($tokens)) {
+        if (empty($tokens) || strpos($content, '%%') === false) {
             return $content;
         }
-        $parts = preg_split('~(<(?:script|style)\b[^>]*>.*?</(?:script|style)\s*>)~is', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+        $text = array_map('esc_html', $tokens);
+        $attributes = array_map('esc_attr', $tokens);
+        $output = '';
+        $offset = 0;
+        $foreign = [];
+        $raw = '';
+        $space = '[\x09\x0a\x0c\x0d ]';
+        $attribute = $space . '+([^\x00-\x20"\'<>/=]+)(?:' . $space . '*=' . $space
+            . '*("[^"]*"|\'[^\']*\'|(?!["\'])[^\x00-\x20>]+))?';
+        $tag = '~\G<(/?)([a-z][^\x00-\x20/>]*)((?:' . $attribute . ')*' . $space . '*)(/?)>~i';
+
+        while ($offset < strlen($content)) {
+            if ($raw !== '') {
+                if (!preg_match('~</' . $raw . '(?=' . $space . '|[/ >])~i', $content, $close, PREG_OFFSET_CAPTURE, $offset)) {
+                    break;
+                }
+                $body = substr($content, $offset, $close[0][1] - $offset);
+                // Legacy script double-escaping can make the first apparent end tag inert.
+                // Other raw-text openers can be ignored by the tree builder in malformed HTML.
+                if (($foreign && strpos($body, '<') !== false)
+                    || ($raw === 'script' && preg_match('~<!--.*<script(?=' . $space . '|[/ >])~is', $body))
+                    || ($raw !== 'script' && preg_match('~<(?:script|style|iframe|textarea|title|xmp|noembed|noframes|noscript|plaintext)(?=' . $space . '|[/ >])~i', $body))) {
+                    break;
+                }
+                $output .= !$foreign && in_array($raw, ['title', 'textarea'], true) ? strtr($body, $text) : $body;
+                $offset = $close[0][1];
+                $raw = '';
+            }
+
+            $next = strpos($content, '<', $offset);
+            if ($next === false) {
+                $tail = substr($content, $offset);
+                return $output . ($foreign ? $tail : strtr($tail, $text));
+            }
+            $body = substr($content, $offset, $next - $offset);
+            $output .= $foreign ? $body : strtr($body, $text);
+            $offset = $next;
+
+            if (substr($content, $offset, 4) === '<!--') {
+                $markup = '~\G<!--(?:-?>|.*?(?:--!?>))~s';
+            } elseif (substr($content, $offset, 9) === '<![CDATA[' && $foreign) {
+                // In an HTML integration point this can be a bogus comment.
+                break;
+            } elseif (preg_match('~\G<(?:[!?]|/[^a-z>])~i', $content, $match, 0, $offset)) {
+                $markup = '~\G<[^>]*>~';
+            } elseif (preg_match('~\G</?[a-z]~i', $content, $match, 0, $offset)) {
+                if (!preg_match($tag, $content, $match, 0, $offset)) {
+                    break;
+                }
+                $name = strtolower($match[2]);
+                $closing = $match[1] === '/';
+                $self_closing = $match[6] === '/';
+                $foreign_tag = $foreign || in_array($name, ['svg', 'math'], true);
+                if ($foreign_tag) {
+                    if ($closing && end($foreign) !== $name) {
+                        break;
+                    }
+                    if ($closing) {
+                        array_pop($foreign);
+                    } elseif (!$self_closing) {
+                        $foreign[] = $name;
+                    }
+                }
+                if (!$closing && in_array($name, ['plaintext', 'frameset'], true)) {
+                    break;
+                }
+                if (!$closing && in_array($name, ['script', 'style', 'title', 'textarea', 'iframe', 'xmp', 'noembed', 'noframes', 'noscript'], true)) {
+                    if ($foreign_tag && $self_closing) {
+                        // The slash can be ignored in an HTML integration point.
+                        break;
+                    }
+                    $raw = $name;
+                }
+                $output .= $closing || $foreign_tag
+                    ? $match[0]
+                    : '<' . $match[2] . $this->replace_geo_attributes($match[3], $name, $attribute, $attributes, $tokens) . $match[6] . '>';
+                $offset += strlen($match[0]);
+                continue;
+            } else {
+                $output .= '<';
+                ++$offset;
+                continue;
+            }
+
+            if (!preg_match($markup, $content, $match, 0, $offset)) {
+                break;
+            }
+            $output .= $match[0];
+            $offset += strlen($match[0]);
+        }
+        return $output . substr($content, $offset);
+    }
+
+    private function replace_geo_attributes($source, $element, $pattern, $attributes, $tokens)
+    {
+        if (strpos($source, '%%') === false
+            || in_array($element, ['script', 'style', 'base', 'object', 'embed', 'applet', 'param'], true)) {
+            return $source;
+        }
+
+        preg_match_all('~\G' . $pattern . '~', $source, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $values = [];
+        $unquoted = array_map(static function ($value) {
+            return strtr($value, [
+                ' ' => '&#32;', "\t" => '&#9;', "\n" => '&#10;', "\f" => '&#12;',
+                "\r" => '&#13;', '=' => '&#61;', chr(96) => '&#96;',
+            ]);
+        }, $attributes);
+        foreach ($matches as $match) {
+            $name = strtolower($match[1][0]);
+            if (!isset($values[$name])) {
+                $values[$name] = isset($match[2]) ? $match[2][0] : '';
+            }
+        }
+        foreach (array_reverse($matches) as $match) {
+            $name = strtolower($match[1][0]);
+            if (!isset($match[2]) || strpos($match[2][0], '%%') === false
+                || strpos($name, 'on') === 0
+                || in_array($name, ['style', 'srcdoc', 'sandbox', 'archive', 'http-equiv', 'manifest', 'is', 'xmlns'], true)
+                || ($element === 'meta' && ($name === 'charset' || ($name === 'content' && isset($values['http-equiv']))))
+                || (in_array($element, ['iframe', 'frame', 'portal', 'fencedframe'], true) && $name === 'src')
+                || ($element === 'link' && ($name === 'rel' || ($name === 'href'
+                    && !in_array(strtolower(trim($values['rel'] ?? '', " \t\n\r\f\"'")), ['canonical', 'alternate', 'prev', 'next', 'shortlink', 'author', 'license', 'help', 'icon'], true))))) {
+                continue;
+            }
+
+            list($original, $offset) = $match[2];
+            $quote = $original[0] === '"' || $original[0] === "'" ? $original[0] : '';
+            $value = $quote === '' ? $original : substr($original, 1, -1);
+            $escaped = $quote === '' ? $unquoted : $attributes;
+            if (in_array($name, ['srcset', 'imagesrcset', 'ping', 'attributionsrc', 'itemtype'], true)) {
+                $list = in_array($name, ['srcset', 'imagesrcset'], true) ? '[\x09\x0a\x0c\x0d ,]+' : '[\x09\x0a\x0c\x0d ]+';
+                $list_tokens = array_map(function ($token) use ($list) {
+                    $decoded = $this->decode_geo_url($token);
+                    return $decoded === null ? '' : esc_attr(preg_replace_callback('~' . $list . '~', static function ($separator) {
+                        return rawurlencode($separator[0]);
+                    }, $decoded));
+                }, $escaped);
+                $replacement = $this->replace_geo_url($value, $list_tokens, $tokens, $list);
+            } elseif (in_array($name, ['href', 'src', 'action', 'formaction', 'poster', 'cite', 'background', 'longdesc', 'usemap', 'profile', 'data', 'codebase', 'classid', 'lowsrc', 'dynsrc', 'xlink:href', 'itemid'], true)) {
+                $replacement = $this->replace_geo_url($value, $escaped, $tokens);
+            } else {
+                $replacement = strtr($value, $escaped);
+            }
+            if ($replacement === $value) {
+                continue;
+            }
+            if ($quote === '' && $replacement === '') {
+                $replacement = '""';
+            }
+            $source = substr_replace($source, $quote . $replacement . $quote, $offset, strlen($original));
+        }
+        return $source;
+    }
+
+    private function replace_geo_url($value, $attributes, $tokens, $list = '')
+    {
+        if ($list !== '') {
+            $entries = preg_split('~(' . $list . ')~', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if ($entries === false) {
+                return $value;
+            }
+            foreach ($entries as $index => &$entry) {
+                if ($index % 2 === 0 && strpos($entry, '%%') !== false) {
+                    $entry = $this->replace_geo_url($entry, $attributes, $tokens);
+                }
+            }
+            unset($entry);
+            $replacement = implode('', $entries);
+            $decoded = $this->decode_geo_url($replacement);
+            $urls = $decoded === null ? false : preg_split('~' . $list . '~', $decoded);
+            if ($urls === false) {
+                return $value;
+            }
+            foreach ($urls as $url) {
+                if (!$this->geo_url_protocol_allowed($url)) {
+                    return $value;
+                }
+            }
+            return $replacement;
+        }
+
+        // A query placeholder is data within the URL. Keep the template's separators and entities.
+        $parts = preg_split('~(&(?:\#(?:x[0-9a-f]+|[0-9]+);?|[a-z][a-z0-9]*;)|[?#])~i', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
         if ($parts === false) {
-            return $content;
+            return $value;
         }
+        $query = false;
+        $fragment = false;
+        $query_tokens = [];
         foreach ($parts as $index => &$part) {
             if ($index % 2 === 0) {
-                $part = strtr($part, $tokens);
+                if ($query && !$query_tokens) {
+                    $query_tokens = array_map(static function ($token) {
+                        return rawurlencode(html_entity_decode($token, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    }, $tokens);
+                }
+                $part = strtr($part, $query ? $query_tokens : $attributes);
+            } else {
+                $separator = $this->decode_geo_url($part);
+                $fragment = $fragment || $separator === '#';
+                $query = !$fragment && ($query || $separator === '?');
             }
         }
         unset($part);
-        return implode('', $parts);
+        $replacement = implode('', $parts);
+        $decoded = $this->decode_geo_url($replacement);
+        return $decoded !== null && $this->geo_url_protocol_allowed($decoded) ? $replacement : $value;
+    }
+
+    private function decode_geo_url($value)
+    {
+        // Browsers also decode numeric references with a missing semicolon.
+        $decoded = preg_replace_callback('~&#(x[0-9a-f]+|[0-9]+);?~i', static function ($match) {
+            $number = strtolower($match[1][0]) === 'x' ? hexdec(substr($match[1], 1)) : (float)$match[1];
+            // Protect decoded ampersands from the named-entity pass below.
+            return (int)$number === 38 ? '&amp;' : ($number > 0 && $number < 128 ? chr((int)$number) : $match[0]);
+        }, $value);
+        return $decoded === null ? null : html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    private function geo_url_protocol_allowed($value)
+    {
+        $value = trim(str_replace(["\t", "\r", "\n"], '', $value), "\x00..\x20");
+        if (!preg_match('~^([^:/?#]*):~', $value, $match)) {
+            return true;
+        }
+        $scheme = strtolower($match[1]);
+        return preg_match('~^[a-z][a-z0-9+.-]*$~D', $scheme)
+            && !in_array($scheme, ['data', 'javascript', 'vbscript'], true)
+            && in_array($scheme, wp_allowed_protocols(), true);
     }
 
     /*

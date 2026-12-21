@@ -238,7 +238,7 @@ if (!class_exists('CFGP_SEO', false)) : class CFGP_SEO extends CFGP_Global
                         } else {
                             echo '
 							<meta http-equiv="refresh" content="0; URL='.esc_url($url).'" />
-							<script>if(!(window.location.href = "'.esc_url($url).'")){window.location.replace("'.esc_url($url).'");}</script>
+							<script>if(!(window.location.href = '.wp_json_encode(esc_url_raw($url), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).')){window.location.replace('.wp_json_encode(esc_url_raw($url), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).');}</script>
 							';
                             exit;
                         }
@@ -294,7 +294,7 @@ if (!class_exists('CFGP_SEO', false)) : class CFGP_SEO extends CFGP_Global
             } else {
                 echo '
 				<meta http-equiv="refresh" content="0; URL='.esc_url($url).'" />
-				<script>if(!(window.location.href = "'.esc_url($url).'")){window.location.replace("'.esc_url($url).'");}</script>
+				<script>if(!(window.location.href = '.wp_json_encode(esc_url_raw($url), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).')){window.location.replace('.wp_json_encode(esc_url_raw($url), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).');}</script>
 				';
                 exit;
             }

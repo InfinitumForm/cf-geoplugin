@@ -375,7 +375,7 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 
         foreach ($CFGEO as $key => $value) {
             if (in_array($key, $exclude, true) === false) {
-                $generate['cfgeo_' . $key] = self::__cache('cfgeo_' . $key, $value, $atts, '', $cache);
+                $generate['cfgeo_' . $key] = self::__cache('cfgeo_' . $key, self::format_geo_value($key, $value), $atts, '', $cache);
             }
         }
 
@@ -1052,7 +1052,7 @@ LIMIT 1
 		}
 		else
 		{
-			var url = '<?php echo esc_url(CFGP_Defaults::API['googleapis_map']); ?>/api/js?key=<?php echo esc_attr($api_key); ?>',
+			var url = <?php echo wp_json_encode(esc_url_raw(CFGP_Defaults::API['googleapis_map']) . '/api/js?key=' . rawurlencode($api_key), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
 				head = document.getElementsByTagName('head')[0],
 				script = document.createElement("script");
 			
