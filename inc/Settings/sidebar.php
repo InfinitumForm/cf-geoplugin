@@ -107,6 +107,17 @@ if (!class_exists('CFGP_Sidebar', false)) :
          * @since    8.0.0
          **/
         public function sidebar_statistic() {
+			$network = is_multisite() && is_network_admin();
+			
+			if(!CFGP_Consent::connected()) {
+				?>
+				<div id="cfgp-statistic">
+					<?php CFGP_Consent::consent_message($network); ?>
+				</div>
+				<?php
+				return;
+			}
+		
 			$current_screen_base = get_current_screen()->base;
 			$api_status = CFGP_U::api('status');
 			$available_lookup = CFGP_U::api('available_lookup');

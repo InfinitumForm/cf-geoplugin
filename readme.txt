@@ -5,7 +5,7 @@ Tags: geolocation, geotargeting, geoip, woocommerce, redirect
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 9.1.1
+Stable tag: 9.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Commercial: https://wpgeocontroller.com/
@@ -16,7 +16,7 @@ WordPress geolocation and geotargeting with IP lookup, geo redirects, dynamic co
 
 Geo Controller is a WordPress geolocation and geotargeting plugin that uses IP location data to personalize website content, redirect visitors by country or region, localize WooCommerce, and control geographic access. It combines location-based shortcodes, conditional content, geo redirects, country flags, Google Maps, Geo Defender, and developer APIs in one plugin.
 
-Previously known as CF Geo Plugin, Geo Controller continues the development of the original WordPress geolocation plugin under its new name. Existing users can continue using supported shortcodes, integrations, and location-based functionality without switching to a different plugin.
+Previously known as CF Geo Plugin, Geo Controller continues the development of the original WordPress geolocation plugin under its new name. Existing users can continue using supported shortcodes, integrations, and location-based functionality without switching to a different plugin. The four-character CFGP prefix is used by the current codebase. The old CF_Geoplugin class predates that prefix and is retained with historical public identifiers solely for backward compatibility with existing integrations.
 
 = WordPress IP Geolocation =
 
@@ -134,7 +134,7 @@ INFINITUM FORM took over the previous business, Creativ Form. The organization r
 
 1. Install **Geo Controller** from the WordPress Plugins screen, or upload the plugin files to `/wp-content/plugins/cf-geoplugin/`.
 2. Activate the plugin.
-3. GeoAPI lookups are enabled by default. The free service allowance requires no paid subscription. If an earlier release explicitly disabled lookups, that preference is retained. To re-enable lookups, run `wp option update cfgp_geoapi_connected enabled` for the affected site. On multisite, use `--url=<site-url>` to select the site. If the preference was set for the network, use `wp site option update cfgp_geoapi_connected enabled --url=<network-main-site-url>` for that network.
+3. Review the data disclosure and choose **Connect GeoAPI** in the WordPress admin notice to authorize remote lookups. The free service allowance requires no paid subscription. Use **Disconnect GeoAPI** in Geo Controller settings to revoke consent. The same page lets you reconnect after disconnecting. On multisite, network consent covers sites without their own saved preference. Site administrators can manage consent for their own site.
 4. Open **Geo Controller** in WordPress administration and review the general, feature, cache, and proxy settings. Then test a basic lookup with `[cfgeo return="country" default="Unknown"]`.
 5. Configure only the modules you need, then test location rules with caching enabled exactly as it will be in production.
 
@@ -241,6 +241,18 @@ Start with the [documentation](https://wpgeocontroller.com/documentation). If th
 
 == Changelog ==
 
+= 9.1.3 =
+* Use the bundled subscription catalog until GeoAPI is connected; fetch current product data only with consent.
+* Sanitize documentation shortcode HTML, crawler inputs, menu selections, location selector requests, and external AJAX API inputs.
+* Resolve Defender recovery tokens and login sessions using their original site or multisite network scope.
+* Preserve existing public identifiers, hooks, shortcodes, integration classes, and stored settings.
+
+= 9.1.2 =
+* Sanitize conditional shortcode fallbacks, including cached responses, and tighten validation of settings input, consent form data, and IP addresses.
+* Require explicit administrator consent for GeoAPI requests and installation enrollment. Preserve valid cached locations, local browser information, and existing subscriptions and settings.
+* Send individual, deduplicated upgrade notices to authorized administrators of existing installations that still need consent. Fresh installations skip the email.
+* Prefix WordPress transient keys owned by Geo Controller while preserving existing prefixed keys and database and Redis cache keys.
+
 = 9.1.1 =
 * Harden public geolocation and cached shortcode and banner responses by limiting exposed fields and validating cached content before rendering.
 * Escape geo placeholders for their HTML text, attribute, or URL context. Validate URL protocols and skip executable contexts.
@@ -319,11 +331,17 @@ Start with the [documentation](https://wpgeocontroller.com/documentation). If th
 
 == Upgrade Notice ==
 
+= 9.1.3 =
+This update extends GeoAPI consent to live subscription catalog requests, improves input and output handling, and fixes multisite Defender recovery. Existing public integration identifiers remain unchanged.
+
+= 9.1.2 =
+GeoAPI now requires explicit consent. Use Connect GeoAPI in WordPress admin to authorize remote lookups. Eligible administrators on existing installations receive a one-time email. This update also improves input validation, shortcode output safety, and transient key isolation.
+
 = 9.1.1 =
 Geo placeholders now use context-aware escaping and URL validation. Public geolocation and cache responses are hardened, and Defender recovery cookies support PHP 7.0 through 7.2.
 
 = 9.1.0 =
-Geolocation defaults to HTTPS POST. Settings, subscriptions, and valid location caches carry forward. GeoAPI lookups are on by default without a connection step. Saved opt-outs still apply. The free allowance requires no paid subscription.
+Geolocation defaults to HTTPS POST. Settings, subscriptions, valid caches, and saved consent carry forward. If consent is pending, choose Connect GeoAPI in WordPress admin. Authorized administrators on existing installations receive one email each. The free allowance requires no paid subscription.
 
 = 9.0.9 =
 * Improved API security and authorization.
@@ -347,8 +365,8 @@ Geolocation defaults to HTTPS POST. Settings, subscriptions, and valid location 
 
 = External Services and Privacy =
 
-* GeoAPI (api.wpgeocontroller.com) is the external geolocation service that powers Geo Controller. When a feature needs a lookup, the plugin can send the visitor IP being looked up, server IP, configured site host, plugin version, timestamp, and lookup options such as base currency, DNS/ISP lookup, and blacklist checks. Routine lookups omit administrator email and WordPress version. Where applicable, requests include a legacy license key or authentication and license verification headers. If the service offers installation enrollment, enrollment sends the site host, installation ID, and enrollment credentials. GeoAPI also provides currency and location reference data. Subscription activation, renewal, and deactivation use the credentials required by those workflows. Disabling remote lookups leaves valid cached data and local fallbacks available where supported. [Terms of Use](https://wpgeocontroller.com/terms-and-conditions) and [Privacy Policy](https://wpgeocontroller.com/privacy-policy).
-* Geo Controller website (wpgeocontroller.com). An administrator opening the subscription screen may request the product catalog. Live News & Info is off by default and requires a separate opt-in. These requests send the server's connection information and the requested resource. Purchase and support visits use the information the administrator provides. [Terms](https://wpgeocontroller.com/terms-and-conditions) and [privacy policy](https://wpgeocontroller.com/privacy-policy).
+* GeoAPI (api.wpgeocontroller.com) is the external geolocation service that powers Geo Controller. An administrator must explicitly connect GeoAPI before the plugin sends requests. When a feature needs a lookup, the plugin can send the visitor IP being looked up, server IP, configured site host, plugin version, timestamp, and lookup options such as base currency, DNS/ISP lookup, and blacklist checks. Routine lookups omit administrator email and WordPress version. Where applicable, requests include a legacy license key or authentication and license verification headers. If the service offers installation enrollment, enrollment sends the site host, installation ID, and enrollment credentials. GeoAPI also provides currency and location reference data. Subscription activation, renewal, and deactivation use the credentials required by those workflows. Disabling remote lookups leaves valid cached data and local fallbacks available where supported. [Terms of Use](https://wpgeocontroller.com/terms-and-conditions) and [Privacy Policy](https://wpgeocontroller.com/privacy-policy).
+* Geo Controller website (wpgeocontroller.com). The subscription screen uses the bundled product catalog unless GeoAPI has been explicitly connected. With GeoAPI consent, opening that screen may request and cache current product information; without consent, no catalog request is sent. Live News & Info is off by default and requires a separate opt-in. These requests send the server's connection information and the requested resource. Purchase and support visits use the information the administrator provides. [Terms](https://wpgeocontroller.com/terms-and-conditions) and [privacy policy](https://wpgeocontroller.com/privacy-policy).
 * ident.me. When GeoAPI is connected and the plugin needs a public IP address that local detection cannot determine, the server can call ident.me over HTTPS. The provider receives the originating server IP address. See its [usage terms and privacy information](https://api.ident.me/).
 * Google Maps Platform. Configured Google Maps features load maps in the visitor's browser or in the WordPress editor. Google receives the browser's IP address, request metadata, the configured maps key, and relevant map coordinates or searches. Maps are optional. [Terms](https://cloud.google.com/maps-platform/terms) and [privacy policy](https://policies.google.com/privacy).
 

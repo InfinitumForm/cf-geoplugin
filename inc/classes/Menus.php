@@ -117,7 +117,7 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
         foreach (['countries', 'regions', 'cities'] as $field) {
             $values = $_POST['cfgp_menu_' . $field][$menu_item_db_id] ?? [];
             $control[$field] = is_array($values)
-                ? array_map('sanitize_text_field', array_filter(wp_unslash($values), 'is_string'))
+                ? array_values(array_map('sanitize_text_field', array_filter(wp_unslash($values), 'is_string')))
                 : [];
         }
 
@@ -578,15 +578,16 @@ if (!class_exists('CFGP_Menus', false)) : class CFGP_Menus extends CFGP_Global
         $locations = get_registered_nav_menus();
         $countries = CFGP_Library::get_countries();
 
-        $country  = sanitize_text_field(wp_unslash($_POST['country'] ?? null));
-        $location = sanitize_text_field(wp_unslash($_POST['location'] ?? null));
+        $country  = strtolower(sanitize_text_field(wp_unslash($_POST['country'] ?? '')));
+        $location = sanitize_text_field(wp_unslash($_POST['location'] ?? ''));
 
-        if (!$call_direct_via_function && $country && $location) {
+        if (!$call_direct_via_function && preg_match('/^[a-z]{2}$/D', $country)
+            && isset($countries[$country], $locations[$location])) {
             $menu_name = sprintf(
                 /* translators: 1: menu location name, 2: country name. */
                 __('%1$s for %2$s', 'cf-geoplugin'),
-                esc_html($locations[$location] ?? $location),
-                esc_html($countries[$country] ?? $country)
+                esc_html($locations[$location]),
+                esc_html($countries[$country])
             );
 
             $menu_slug = sanitize_title(join('-', ['cfgp', $location, $country]));

@@ -14,6 +14,11 @@ if (!defined('ABSPATH')) {
  * @since    8.0.0
  **/
 add_action('cfgp/table/after/shortcodes', function ($API) {
+	
+	if(!CFGP_Consent::connected()) {
+		return;
+	}
+	
     $copy_tags = [
         'button' => ['type' => true, 'class' => true, 'aria-label' => true, 'title' => true],
         'span' => ['class' => true, 'aria-hidden' => true, 'aria-live' => true],
@@ -99,6 +104,11 @@ add_action('cfgp/table/after/shortcodes', function ($API) {
  * @since    8.0.0
  **/
 add_action('cfgp/table/after/simple_shortcodes', function ($API) {
+	
+	if(!CFGP_Consent::connected()) {
+		return;
+	}
+	
     $copy_tags = [
         'button' => ['type' => true, 'class' => true, 'aria-label' => true, 'title' => true],
         'span' => ['class' => true, 'aria-hidden' => true, 'aria-live' => true],

@@ -267,7 +267,7 @@ if (!class_exists('CFGP_API', false)) :
             // Get IP
             if (!empty($ip)) {
                 if (CFGP_IP::filter($ip) === false) {
-                    return $default_fields;
+                    return $this->with_browser_data($default_fields);
                 }
             } else {
                 $ip = CFGP_IP::get();
@@ -275,7 +275,7 @@ if (!class_exists('CFGP_API', false)) :
 
             // If there is no IP return defaults
             if (empty($ip)) {
-                return $default_fields;
+                return $this->with_browser_data($default_fields);
             }
 
             if (!empty($property['report_errors']) && empty($property['ip'])) {
@@ -329,7 +329,14 @@ if (!class_exists('CFGP_API', false)) :
 
             if (!CFGP_U::service_connected()) {
                 if (!$cached && !empty($property['report_errors'])) {
-                    return ['error' => true, 'code' => 'geoapi_disconnected', 'status' => 503];
+                    return [
+                        'error' => true,
+                        'error_message' => did_action('after_setup_theme')
+                            ? esc_html__('GeoAPI requires your consent before connecting to the geolocation service. Please review and approve the request in Geo Controller to continue using GeoAPI.', 'cf-geoplugin')
+                            : 'GeoAPI requires your consent before connecting to the geolocation service.',
+                        'code' => 'geoapi_disconnected',
+                        'status' => 503,
+                    ];
                 }
             } elseif (empty($state['retry']) || $state['retry'] <= time()) {
                 $renewal = $this->renewal_request_params($host);
@@ -434,16 +441,18 @@ if (!class_exists('CFGP_API', false)) :
                 return ['error' => true, 'status' => $state['http_status'] ?? $statuses[$state['reason'] ?? ''] ?? 503];
             }
 
-            // Append browser data after cache
-            $return = array_merge($return, [
-                'browser'         => CFGP_Browser::instance()->getBrowser(),
-                'browser_version' => CFGP_Browser::instance()->getVersion(),
-                'platform'        => CFGP_Browser::instance()->getPlatform(),
-                'is_mobile'       => (CFGP_Browser::instance()->isMobile() ? 1 : 0),
-            ]);
+            return apply_filters('cfgp/api/render/response', $this->with_browser_data($return));
+        }
 
-            // Return
-            return apply_filters('cfgp/api/render/response', $return);
+        private function with_browser_data(array $data)
+        {
+            $browser = CFGP_Browser::instance();
+            return array_merge($data, [
+                'browser'         => $browser->getBrowser(),
+                'browser_version' => $browser->getVersion(),
+                'platform'        => $browser->getPlatform(),
+                'is_mobile'       => ($browser->isMobile() ? 1 : 0),
+            ]);
         }
 
         private function store_balance($key, $balance)

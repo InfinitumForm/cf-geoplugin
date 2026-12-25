@@ -408,8 +408,12 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
      */
     private static function secure_external_request()
     {
+        $remote_addr = isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])
+            ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']))
+            : '';
+
         return is_ssl() || (CFGP_U::api_site_host() === 'localhost'
-            && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true));
+            && in_array($remote_addr, ['127.0.0.1', '::1'], true));
     }
 
     private static function lookup_header_parameters($key, $authorization, array $query)
@@ -424,19 +428,31 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
 
     private function ajax_external_parameters($allowed, $lookup = false)
     {
-        $method = $_SERVER['REQUEST_METHOD'] ?? '';
+        $method = isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD'])
+            ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD']))
+            : '';
         if (!self::secure_external_request() || ($method !== 'POST' && !($lookup && $method === 'GET'))) {
             wp_send_json(['error' => true, 'code' => 403, 'error_message' => __('Use HTTPS POST for external app requests.', 'cf-geoplugin')], 403);
         }
-        $input = $_POST;
         if ($method === 'GET') {
-            $input = self::lookup_header_parameters(
-                $_SERVER['HTTP_X_CFGP_API_KEY'] ?? '', $_SERVER['HTTP_AUTHORIZATION'] ?? '', $_GET
-            );
+            $key = $this->sanitize_public_api_parameter(isset($_SERVER['HTTP_X_CFGP_API_KEY']) && is_string($_SERVER['HTTP_X_CFGP_API_KEY'])
+                ? wp_unslash($_SERVER['HTTP_X_CFGP_API_KEY']) : '');
+            $raw_authorization = isset($_SERVER['HTTP_AUTHORIZATION']) && is_string($_SERVER['HTTP_AUTHORIZATION'])
+                ? wp_unslash($_SERVER['HTTP_AUTHORIZATION']) : '';
+            $authorization = $this->sanitize_public_api_parameter($raw_authorization);
+            if ($authorization !== $raw_authorization) {
+                $authorization = '';
+            }
+            $query = [];
+            foreach (['ip', 'base_currency'] as $field) {
+                $query[$field] = $this->sanitize_public_api_parameter(isset($_GET[$field]) && is_string($_GET[$field]) ? wp_unslash($_GET[$field]) : '');
+            }
+            return array_intersect_key(self::lookup_header_parameters($key, $authorization, $query), array_fill_keys($allowed, true));
         }
+
         $parameters = [];
         foreach ($allowed as $field) {
-            $parameters[$field] = $this->sanitize_public_api_parameter(isset($input[$field]) && is_string($input[$field]) ? wp_unslash($input[$field]) : '');
+            $parameters[$field] = $this->sanitize_public_api_parameter(isset($_POST[$field]) && is_string($_POST[$field]) ? wp_unslash($_POST[$field]) : '');
         }
         return $parameters;
     }
@@ -748,6 +764,16 @@ if (!class_exists('CFGP_REST', false)) : class CFGP_REST extends CFGP_Global
                                 'error'         => true,
                                 'error_message' => __('You are not authorized to access this information.', 'cf-geoplugin'),
                                 'status'        => 400,
+                            ]);
+                        }
+
+                        $conditional = CFGP_Shortcodes::cached_conditional($shortcode, $options, $content, $default);
+                        if ($conditional !== null) {
+                            return new WP_REST_Response([
+                                'response' => $conditional,
+                                'error' => false,
+                                'error_message' => '',
+                                'status' => 200,
                             ]);
                         }
 

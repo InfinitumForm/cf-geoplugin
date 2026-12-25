@@ -458,7 +458,8 @@ if (!class_exists('CFGP_Admin', false)) :
             }
 
             $privacy_policy = [
-                __('When an administrator connects GeoAPI, enabled location-dependent features may send visitor and server IP addresses, the site hostname, the plugin version, and relevant lookup options to the Geo Controller service. Routine lookups omit administrator email and the WordPress version.', 'cf-geoplugin'),
+                __('GeoAPI requires explicit administrator consent before the plugin makes remote requests.', 'cf-geoplugin'),
+                CFGP_Consent::disclosure(),
                 __('If Google Maps is enabled and embedded, visitors’ browsers may also connect directly to Google Maps.', 'cf-geoplugin'),
 
                 sprintf(

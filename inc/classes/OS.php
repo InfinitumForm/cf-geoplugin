@@ -16,16 +16,16 @@ final class CFGP_OS
     public static function user_agent(): string
     {
         if (isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT']) && $_SERVER['HTTP_USER_AGENT'] !== '') {
-            return $_SERVER['HTTP_USER_AGENT'];
+            return sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']));
         }
 
         global $HTTP_USER_AGENT, $HTTP_SERVER_VARS;
 
         if (!empty($HTTP_USER_AGENT)) {
-            return (string) $HTTP_USER_AGENT;
+            return sanitize_text_field(wp_unslash($HTTP_USER_AGENT));
         }
         if (!empty($HTTP_SERVER_VARS['HTTP_USER_AGENT'])) {
-            return (string) $HTTP_SERVER_VARS['HTTP_USER_AGENT'];
+            return sanitize_text_field(wp_unslash($HTTP_SERVER_VARS['HTTP_USER_AGENT']));
         }
 
         return did_action('after_setup_theme') ? __('undefined', 'cf-geoplugin') : 'undefined';
@@ -65,7 +65,7 @@ final class CFGP_OS
             }
         } elseif (function_exists('php_uname')) {
             $value = @php_uname('m');
-            $architecture = is_string($value) ? $value : '';
+            $architecture = is_string($value) ? sanitize_text_field($value) : '';
         }
 
         return self::is_64bit_architecture($architecture);
@@ -197,7 +197,7 @@ final class CFGP_OS
      */
     private static function current_request_hint_os($ua)
     {
-        if (!class_exists('CFGP_ClientHints') || !isset($_SERVER['HTTP_USER_AGENT']) || !is_string($_SERVER['HTTP_USER_AGENT']) || $ua !== $_SERVER['HTTP_USER_AGENT']) {
+        if (!class_exists('CFGP_ClientHints') || !isset($_SERVER['HTTP_USER_AGENT']) || !is_string($_SERVER['HTTP_USER_AGENT']) || $ua !== self::user_agent()) {
             return null;
         }
 
@@ -417,10 +417,10 @@ final class CFGP_OS
     private static function environment($key)
     {
         if (isset($_SERVER[$key]) && is_string($_SERVER[$key])) {
-            return $_SERVER[$key];
+            return sanitize_text_field(wp_unslash($_SERVER[$key]));
         }
         $value = getenv($key);
-        return is_string($value) ? $value : '';
+        return is_string($value) ? sanitize_text_field($value) : '';
     }
 
     private static function is_64bit_architecture($architecture): bool

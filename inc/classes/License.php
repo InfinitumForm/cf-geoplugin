@@ -65,43 +65,17 @@ if (!class_exists('CFGP_License')) :
          */
         public static function get_product_data()
         {
-            $response = CFGP_DB_Cache::get('cfgp-get-product-data');
+            $connected = CFGP_U::service_connected();
+            $response = $connected ? self::validate_product_catalog(CFGP_DB_Cache::get('cfgp-get-product-data')) : [];
 
-            if (!$response) {
-                if (is_admin() && current_user_can('manage_options') && isset($_GET['page']) && CFGP_U::request_string('page') === 'cf-geoplugin-activate'
-                    && ($return = CFGP_U::curl_get(CFGP_STORE . '/wp-admin/admin-ajax.php?action=cfgp_get_product_data', '', [], false))) {
-                    if ($return['error'] === false && $return['lenght'] > 0) {
-                        $response = $return['products'];
-
-                        if (!empty($response)) {
-                            $reorder = [];
-
-                            foreach ([
-                                CFGP_Defaults::BASIC_LICENSE,
-                                CFGP_Defaults::PERSONAL_LICENSE,
-                                CFGP_Defaults::PERSONAL_LICENSE_4Y,
-                                CFGP_Defaults::FREELANCER_LICENSE,
-                                CFGP_Defaults::FREELANCER_LICENSE_4Y,
-                                CFGP_Defaults::BUSINESS_LICENSE,
-                                CFGP_Defaults::BUSINESS_LICENSE_4Y,
-                                CFGP_Defaults::LIFETIME_LICENSE,
-                                CFGP_Defaults::DEVELOPER_LICENSE,
-                            ] as $sku) {
-                                foreach ($response as $product) {
-                                    if ($product['sku'] === $sku) {
-                                        $reorder[] = $product;
-                                        break;
-                                    }
-                                }
-                            }
-
-                            if (!empty($reorder)) {
-                                $response = $reorder;
-                            }
-                        }
-
-                        CFGP_DB_Cache::set('cfgp-get-product-data', $response, DAY_IN_SECONDS);
-                    }
+            if (!$response && $connected && is_admin() && current_user_can('manage_options')
+                && isset($_GET['page']) && CFGP_U::request_string('page') === 'cf-geoplugin-activate') {
+                $catalog = CFGP_U::curl_get(CFGP_STORE . '/wp-admin/admin-ajax.php?action=cfgp_get_product_data', '', [], false);
+                if (is_array($catalog) && ($catalog['error'] ?? null) === false) {
+                    $response = self::validate_product_catalog($catalog['products'] ?? null);
+                }
+                if ($response) {
+                    CFGP_DB_Cache::set('cfgp-get-product-data', $response, DAY_IN_SECONDS);
                 }
             }
 
@@ -134,6 +108,54 @@ if (!class_exists('CFGP_License')) :
             }
 
             return empty($response) ? [] : $response;
+        }
+
+        /**
+         * Check the fields used by the subscription screen before rendering or caching.
+         */
+        private static function validate_product_catalog($products)
+        {
+            if (!is_array($products)) {
+                return [];
+            }
+
+            $ordered = array_fill_keys([
+                CFGP_Defaults::BASIC_LICENSE,
+                CFGP_Defaults::PERSONAL_LICENSE,
+                CFGP_Defaults::PERSONAL_LICENSE_4Y,
+                CFGP_Defaults::FREELANCER_LICENSE,
+                CFGP_Defaults::FREELANCER_LICENSE_4Y,
+                CFGP_Defaults::BUSINESS_LICENSE,
+                CFGP_Defaults::BUSINESS_LICENSE_4Y,
+                CFGP_Defaults::LIFETIME_LICENSE,
+                CFGP_Defaults::DEVELOPER_LICENSE,
+            ], null);
+
+            foreach ($products as $product) {
+                if (!is_array($product) || !is_string($product['sku'] ?? null) || $product['sku'] === ''
+                    || !is_string($product['slug'] ?? null) || $product['slug'] === ''
+                    || !is_string($product['url'] ?? '') || !is_array($product['price'] ?? null)) {
+                    return [];
+                }
+
+                $price = $product['price'];
+                if (!is_string($price['currency'] ?? null) || $price['currency'] === '') {
+                    return [];
+                }
+                foreach (['amount', 'regular', 'sale'] as $field) {
+                    $value = $price[$field] ?? null;
+                    if (!is_numeric($value) || !is_finite((float) $value) || $value < 0) {
+                        return [];
+                    }
+                }
+
+                $sku = $product['sku'];
+                if (array_key_exists($sku, $ordered) && $ordered[$sku] === null) {
+                    $ordered[$sku] = $product;
+                }
+            }
+
+            return array_values(array_filter($ordered)) ?: $products;
         }
 
         /*
@@ -861,6 +883,24 @@ if (!class_exists('CFGP_License')) :
                         'currency_symbol' => '&#36;',
                     ],
                 ],
+                2436 => [
+                    'id'    => 2436,
+                    'title' => 'Geolocation Personal Services for the 4 Years',
+                    'slug'  => 'cf-geo-plugin-unlimited-personal-license-for-the-4-years',
+                    'sku'   => CFGP_Defaults::PERSONAL_LICENSE_4Y,
+                    'url'   => 'https://wpgeocontroller.com/license/cf-geo-plugin-unlimited-personal-license-for-the-4-years',
+                    'price' => [
+                        'amount'  => 296,
+                        'regular' => 296,
+                        'sale'    => 0,
+                        'date'    => [
+                            'sale_from' => null,
+                            'sale_to'   => null,
+                        ],
+                        'currency'        => 'USD',
+                        'currency_symbol' => '&#36;',
+                    ],
+                ],
                 589 => [
                     'id'    => 589,
                     'title' => 'Geolocation Freelancer Services',
@@ -879,6 +919,24 @@ if (!class_exists('CFGP_License')) :
                         'currency_symbol' => '&#36;',
                     ],
                 ],
+                2435 => [
+                    'id'    => 2435,
+                    'title' => 'Geolocation Freelancer Services for the 4 Years',
+                    'slug'  => 'cf-geo-plugin-unlimited-freelancer-license-for-the-4-years',
+                    'sku'   => CFGP_Defaults::FREELANCER_LICENSE_4Y,
+                    'url'   => 'https://wpgeocontroller.com/license/cf-geo-plugin-unlimited-freelancer-license-for-the-4-years',
+                    'price' => [
+                        'amount'  => 396,
+                        'regular' => 396,
+                        'sale'    => 0,
+                        'date'    => [
+                            'sale_from' => null,
+                            'sale_to'   => null,
+                        ],
+                        'currency'        => 'USD',
+                        'currency_symbol' => '&#36;',
+                    ],
+                ],
                 590 => [
                     'id'    => 590,
                     'title' => 'Geolocation Business Services',
@@ -889,6 +947,24 @@ if (!class_exists('CFGP_License')) :
                         'amount'  => 349,
                         'regular' => 499,
                         'sale'    => 349,
+                        'date'    => [
+                            'sale_from' => null,
+                            'sale_to'   => null,
+                        ],
+                        'currency'        => 'USD',
+                        'currency_symbol' => '&#36;',
+                    ],
+                ],
+                2434 => [
+                    'id'    => 2434,
+                    'title' => 'Geolocation Business Services for the 4 years',
+                    'slug'  => 'cf-geo-plugin-unlimited-business-license-for-the-4-years',
+                    'sku'   => CFGP_Defaults::BUSINESS_LICENSE_4Y,
+                    'url'   => 'https://wpgeocontroller.com/license/cf-geo-plugin-unlimited-business-license-for-the-4-years',
+                    'price' => [
+                        'amount'  => 999,
+                        'regular' => 999,
+                        'sale'    => 0,
                         'date'    => [
                             'sale_from' => null,
                             'sale_to'   => null,

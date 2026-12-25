@@ -1,5 +1,17 @@
 == Changelog ==
 
+= 9.1.3 =
+* Use the bundled subscription catalog until GeoAPI is connected; fetch current product data only with consent.
+* Sanitize documentation shortcode HTML, crawler inputs, menu selections, location selector requests, and external AJAX API inputs.
+* Resolve Defender recovery tokens and login sessions using their original site or multisite network scope.
+* Preserve existing public identifiers, hooks, shortcodes, integration classes, and stored settings.
+
+= 9.1.2 =
+* Sanitize conditional shortcode fallbacks, including cached responses, and tighten validation of settings input, consent form data, and IP addresses.
+* Require explicit administrator consent for GeoAPI requests and installation enrollment. Preserve valid cached locations, local browser information, and existing subscriptions and settings.
+* Send individual, deduplicated upgrade notices to authorized administrators of existing installations that still need consent. Fresh installations skip the email.
+* Prefix WordPress transient keys owned by Geo Controller while preserving existing prefixed keys and database and Redis cache keys.
+
 = 9.1.1 =
 * Harden public geolocation and cached shortcode and banner responses by limiting exposed fields and validating cached content before rendering.
 * Escape geo placeholders for their HTML text, attribute, or URL context. Validate URL protocols and skip executable contexts.

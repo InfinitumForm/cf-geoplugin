@@ -45,16 +45,14 @@ if (!class_exists('CFGP_Library')) :
             $search = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
             $type   = sanitize_key(wp_unslash($_REQUEST['type'] ?? ''));
             // Set country codes
-            $country_codes = self::normalize_country_codes($_REQUEST['country_codes'] ?? []);
+            $country_codes = $_REQUEST['country_codes'] ?? [];
+            $country_codes = is_array($country_codes)
+                ? array_values(array_map('sanitize_text_field', array_filter(wp_unslash(array_slice($country_codes, 0, 300)), 'is_scalar')))
+                : (is_scalar($country_codes) ? sanitize_text_field(wp_unslash((string)$country_codes)) : '');
+            $country_codes = self::normalize_country_codes($country_codes);
             // Pagination
             $page     = isset($_REQUEST['page']) && is_scalar($_REQUEST['page']) ? absint(wp_unslash($_REQUEST['page'])) : 1;
             $per_page = 20;
-            $offset   = 0;
-            $more     = 0;
-
-            if ($page > 1) {
-                $offset = ($per_page * $page);
-            }
             // Collect results
             $results = [];
             // Switch type of search
@@ -145,14 +143,16 @@ if (!class_exists('CFGP_Library')) :
 
             sort($results);
 
-            $more    = count($results);
+            $total   = count($results);
+            $page    = max(1, $page);
+            $offset  = $page <= ceil($total / $per_page) ? ($page - 1) * $per_page : $total;
             $results = array_slice($results, $offset, $per_page);
 
             // Return data
             wp_send_json([
                 'results'    => $results,
                 'pagination' => [
-                    'more' => ($more > ($offset + $per_page)),
+                    'more' => ($total - $offset > $per_page),
                 ],
             ]);
 
@@ -187,6 +187,21 @@ if (!class_exists('CFGP_Library')) :
             sort($normalized, SORT_STRING);
 
             return $normalized;
+        }
+
+        /**
+         * Preserve the entity representation used by existing location selections.
+         */
+        private static function escape_location_name($name)
+        {
+            $encoded = preg_replace_callback('/[^\x00-\x7F]+/u', static function ($match) {
+                $entities = htmlentities($match[0], ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                return function_exists('mb_encode_numericentity')
+                    ? mb_encode_numericentity($entities, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8')
+                    : $entities;
+            }, $name);
+
+            return esc_attr($encoded ?? $name);
         }
 
         /**
@@ -380,8 +395,8 @@ if (!class_exists('CFGP_Library')) :
 
                 foreach ((array)$response as $country_code => $regions) {
                     foreach ((array)$regions as $region) {
-                        if (in_array($region, $data_array, true) === false) {
-                            $data_array[] = esc_attr(mb_convert_encoding($region, 'HTML-ENTITIES', 'UTF-8'));
+                        if (is_string($region) && !in_array($region, $data_array, true)) {
+                            $data_array[] = self::escape_location_name($region);
                         }
                     }
                 }
@@ -497,8 +512,8 @@ if (!class_exists('CFGP_Library')) :
 
                 foreach ((array)$response as $country_code => $cities) {
                     foreach ((array)$cities as $city) {
-                        if (in_array($city, $data_array, true) === false) {
-                            $data_array[] = esc_attr(mb_convert_encoding($city, 'HTML-ENTITIES', 'UTF-8'));
+                        if (is_string($city) && !in_array($city, $data_array, true)) {
+                            $data_array[] = self::escape_location_name($city);
                         }
                     }
                 }

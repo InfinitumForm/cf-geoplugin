@@ -67,7 +67,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
                 self::$cache[$key] = maybe_unserialize($transient);
             }
         } elseif (!self::table_exists()) {
-            $transient         = get_transient($key);
+            $transient         = get_transient(self::transient_key($key));
             self::$cache[$key] = $transient ?: $default;
         } else {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct query is required because this method is the plugin cache-table backend read path.
@@ -97,7 +97,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         global $wpdb;
         $table = $wpdb->get_blog_prefix() . 'cfgp_cache';
         if (!self::table_exists(false, $table)) {
-            return get_transient($key);
+            return get_transient(self::transient_key($key));
         }
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name comes from the current WordPress blog prefix.
@@ -119,7 +119,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         global $wpdb;
         $table = $wpdb->get_blog_prefix() . 'cfgp_cache';
         if (!self::table_exists(false, $table)) {
-            set_transient($key, $value, $ttl);
+            set_transient(self::transient_key($key), $value, $ttl);
             return;
         }
 
@@ -153,7 +153,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         if (self::has_redis()) {
             $save = wp_cache_set($key, $value, 'CFGP_DB_Cache', $expire);
         } elseif (!self::table_exists()) {
-            $save = set_transient($key, $value, $expire);
+            $save = set_transient(self::transient_key($key), $value, $expire);
         } else {
             $expire = ($expire > 0) ? (time() + $expire) : $expire;
 
@@ -202,7 +202,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
             }
 
             if (!self::table_exists()) {
-                if (set_transient($key, $value, $expire)) {
+                if (set_transient(self::transient_key($key), $value, $expire)) {
                     self::$cache[$key] = $value;
 
                     return self::$cache[$key];
@@ -248,7 +248,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         }
         // If table doesn't exist
         elseif (!self::table_exists()) {
-            $save = set_transient($key, $value, $expire);
+            $save = set_transient(self::transient_key($key), $value, $expire);
         }
         // Save to DB
         else {
@@ -290,7 +290,7 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         }
 
         if (!self::table_exists()) {
-            return delete_transient($key);
+            return delete_transient(self::transient_key($key));
         }
 
         global $wpdb;
@@ -324,6 +324,16 @@ if (!class_exists('CFGP_DB_Cache', false)) : class CFGP_DB_Cache
         global $wpdb;
 
         return $wpdb->query("TRUNCATE TABLE `{$wpdb->cfgp_cache}`");
+    }
+
+    private static function transient_key($key)
+    {
+        // Only the WordPress fallback shares a namespace with other plugins.
+        if (preg_match('/^(?:cfgp[-_]|cf-geoplugin[-_])/', $key)) {
+            return $key;
+        }
+
+        return 'cfgp-db-' . hash('sha256', $key);
     }
 
     /*

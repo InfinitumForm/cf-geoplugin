@@ -42,7 +42,7 @@ if (!class_exists('CFGP_IP')) :
             $findIP      = [];
             $blacklistIP = self::blocked();
             $remote_addr = isset($_SERVER['REMOTE_ADDR'])
-                ? self::validate_any(wp_unslash($_SERVER['REMOTE_ADDR']))
+                ? self::validate_any(filter_var(wp_unslash($_SERVER['REMOTE_ADDR']), FILTER_VALIDATE_IP))
                 : false;
             $trusted_proxy = self::is_trusted_proxy($remote_addr);
 
@@ -81,7 +81,7 @@ if (!class_exists('CFGP_IP')) :
 
                 // Check in $_SERVER
                 if (isset($_SERVER[$http]) && !empty($_SERVER[$http])) {
-                    $ip = wp_unslash(sanitize_text_field($_SERVER[$http]));
+                    $ip = sanitize_text_field(wp_unslash($_SERVER[$http]));
                 }
 
                 // check in getenv() for any case
@@ -308,7 +308,7 @@ if (!class_exists('CFGP_IP')) :
             foreach ($findIP as $http) {
                 // Check in $_SERVER
                 if (isset($_SERVER[$http]) && !empty($_SERVER[$http])) {
-                    $ip = wp_unslash(sanitize_text_field($_SERVER[$http]));
+                    $ip = sanitize_text_field(wp_unslash($_SERVER[$http]));
                 }
 
                 if (empty($ip) && function_exists('getenv')) {
@@ -317,7 +317,7 @@ if (!class_exists('CFGP_IP')) :
 
                 // Check if here is multiple IP's
                 if ($http == 'SERVER_NAME') {
-                    $ip = sanitize_text_field(isset($_SERVER['SERVER_NAME']) && function_exists('gethostbyname') ? gethostbyname($_SERVER['SERVER_NAME']) : '');
+                    $ip = sanitize_text_field(isset($_SERVER['SERVER_NAME']) && function_exists('gethostbyname') ? gethostbyname(sanitize_text_field(wp_unslash($_SERVER['SERVER_NAME']))) : '');
                 }
 
                 // Check if IP is real and valid
@@ -349,13 +349,15 @@ if (!class_exists('CFGP_IP')) :
         public static function validate_any($ip)
         {
 
-            $ip = str_replace(["\r", "\n", "\r\n", "\s", PHP_EOL], '', $ip);
-
-            do_action('cfgp/ip/validate_any', $ip);
+            if (!is_string($ip)) {
+                return false;
+            }
 
             if (function_exists('filter_var') && !empty($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+                do_action('cfgp/ip/validate_any', $ip);
                 return $ip;
-            } elseif (!empty($ip) && preg_match('/^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/', $ip)) {
+            } elseif (!function_exists('filter_var') && !empty($ip) && preg_match('/^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/', $ip)) {
+                do_action('cfgp/ip/validate_any', $ip);
                 return $ip;
             }
 
@@ -528,7 +530,7 @@ if (!class_exists('CFGP_IP')) :
 			// Cloudflare means external request
 			if (
 				CFGP_Options::get('enable_cloudflare', false)
-				&& self::is_cloudflare_proxy($_SERVER['REMOTE_ADDR'] ?? '')
+				&& self::is_cloudflare_proxy(filter_var(wp_unslash($_SERVER['REMOTE_ADDR'] ?? ''), FILTER_VALIDATE_IP))
 				&& !empty($_SERVER['HTTP_CF_CONNECTING_IP'])
 			) {
 				return false;
@@ -622,8 +624,11 @@ if (!class_exists('CFGP_IP')) :
          */
         public static function filter($ip, $blacklistIP = [])
         {
+            $ip = is_string($ip) ? rest_is_ip_address($ip) : false;
+            if (!$ip) {
+                return false;
+            }
             do_action('cfgp/ip/filter', $ip, $blacklistIP);
-            $ip = rest_is_ip_address($ip);
 
             return (!empty($ip) && in_array($ip, $blacklistIP, true) === false) ? $ip : false;
         }

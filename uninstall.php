@@ -25,8 +25,10 @@ delete_option('cfgp-geolocation-state');
 delete_option('cfgp-api-installation-auth');
 delete_option('cfgp-api-installation-id');
 delete_option('cfgp_geoapi_connected');
+delete_option('cfgp_geoapi_consent_migration');
 if (is_multisite()) {
     delete_site_option('cfgp_geoapi_connected');
+    delete_site_option('cfgp_geoapi_consent_migration');
 }
 delete_option('cfgp-existing-external-api');
 delete_option('cfgp-rest-token-policy-start');

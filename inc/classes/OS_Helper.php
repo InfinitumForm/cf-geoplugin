@@ -143,7 +143,7 @@ final class CFGP_ClientHints
     private static function server($key)
     {
         if (!$key) return null;
-        return isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? $_SERVER[$key] : null;
+        return isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? sanitize_text_field(wp_unslash($_SERVER[$key])) : null;
     }
 
     private static function stripQuotes($val)

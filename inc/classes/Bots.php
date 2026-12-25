@@ -30,9 +30,16 @@ if (!class_exists('CFGP_Bots', false)): class CFGP_Bots
 	{
 		// ---------------- 0) Resolve IP & UA ----------------
 		if (empty($ip)) {
-			$ip = method_exists('CFGP_IP', 'get') ? \CFGP_IP::get() : ($_SERVER['REMOTE_ADDR'] ?? '');
+			$ip = method_exists('CFGP_IP', 'get')
+				? \CFGP_IP::get()
+				: (isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])
+					? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']))
+					: '');
 		}
-		$ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+		$ip = is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '';
+		$ua = isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT'])
+			? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']))
+			: '';
 
 		// Pre hook: allow hard overrides (e.g., admin exemptions)
 		$pre = apply_filters('cfgp/is_bot/pre', null, $ip, $ua);

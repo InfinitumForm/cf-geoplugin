@@ -202,11 +202,11 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 			return '';
 		}
 
-		return str_replace(
+		return wp_kses_post( str_replace(
 			array( '[', ']' ),
 			array( '&#91;', '&#93;' ),
 			$content
-		);
+		) );
 	}
 
 
@@ -249,9 +249,10 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 
         $return  = $array['return'];
         $ip      = $array['ip'];
-        $default = $array['default'] === null ? null : wp_kses_post($array['default']);
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if ($cache) {
             wp_enqueue_style(CFGP_NAME . '-public');
@@ -333,6 +334,7 @@ if (!class_exists('CFGP_Shortcodes', false)) : class CFGP_Shortcodes extends CFG
 
     private static function format_geo_value($field, $value)
     {
+        $value = $value ?? '';
         // Preserve the API's HTML fields. esc_html() preserves existing entities in plain text.
         return in_array($field, ['credit', 'error_message'], true) ? wp_kses_post($value) : esc_html($value);
     }
@@ -1486,9 +1488,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1536,9 +1539,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1588,9 +1592,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1638,9 +1643,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1690,9 +1696,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1740,9 +1747,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1790,9 +1798,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1842,9 +1851,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1892,9 +1902,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1944,9 +1955,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -1994,9 +2006,10 @@ LIMIT 1
         ], $attr, $tag);
 
         $ip      = $array['ip'];
-        $default = $array['default'];
+        $default = $array['default'] = is_scalar($array['default']) ? wp_kses_post((string) $array['default']) : null;
         $exclude = $array['exclude'];
         $include = $array['include'];
+        $array['relative_match'] = $relative_match;
 
         if (!empty($ip)) {
             $CFGEO = self::lookup_shortcode_ip($ip);
@@ -2045,7 +2058,31 @@ LIMIT 1
         }
     }
 
-    /* Cache content wrapper */
+    /** Render an authorized conditional cache entry for the current visitor. */
+    public static function cached_conditional($shortcode, $options, $content, $default)
+    {
+        $method = preg_replace('/^cfgeo_/', '', $shortcode);
+        if ($method === 'gps') {
+            $method = 'cfgeo_gps';
+        }
+        if (!in_array($method, ['is_proxy', 'is_not_proxy', 'is_mobile', 'is_desktop', 'cfgeo_gps',
+            'in_eu', 'not_in_eu', 'is_tor', 'is_not_tor', 'is_vat', 'is_not_vat'], true)) {
+            return null;
+        }
+        global $shortcode_tags;
+        $callback = $shortcode_tags[$shortcode] ?? null;
+        if (!is_array($options) || !is_array($callback) || !($callback[0] instanceof self) || $callback[1] !== $method) {
+            return '';
+        }
+        // Older entries store the selected branch first and the alternate second.
+        $fallback = wp_kses_post((string) ($options['default'] ?? ''));
+        $body = $content === $fallback ? $default : $content;
+        $options['default'] = $fallback;
+        $options['no_cache'] = true;
+        $output = call_user_func($callback, $options, $body, $shortcode);
+        return wp_kses_post(CFGP_U::render_public_shortcodes((string) $output));
+    }
+
     private static function __cache($shortcode, $content, $options = [], $default = '', $cache = false)
     {
         // If no caching is enabled, return the original content
@@ -2092,11 +2129,13 @@ LIMIT 1
 
         // If options are an array, filter out any empty values
         if (is_array($options)) {
-            $options = array_filter($options);
+            $options = array_filter($options, static function ($value) {
+                return $value !== null && $value !== false && $value !== '';
+            });
         }
 
         // Generate a unique transient ID based on the shortcode, options, and post ID
-        $transient_id = CFGP_U::hash(serialize(['cfgeo_' . $shortcode, $options, strip_tags((string) ($content ?? ''), '<svg><img><form><input><select><textarea>'), $default, get_the_ID()]), 'whirlpool');
+        $transient_id = CFGP_U::hash(serialize(['cfgeo_' . $shortcode, $options, (string) ($content ?? ''), $default, get_the_ID()]), 'whirlpool');
 
         // Store transient with content, default values, and shortcode for 1 year
         if (!CFGP_DB_Cache::get('cfgp-' . $transient_id)) {
@@ -2154,6 +2193,12 @@ LIMIT 1
             if ($hash !== $transient_id || $shortcode !== $type) {
                 header_remove('Cache-Control');
                 wp_send_json_error('false', 400);
+                exit;
+            }
+
+            $conditional = self::cached_conditional($shortcode, $options, $content, $default);
+            if ($conditional !== null) {
+                wp_send_json_success($conditional);
                 exit;
             }
 

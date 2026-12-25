@@ -49,8 +49,8 @@ if (!class_exists('CFGP_Notifications', false)) : class CFGP_Notifications exten
             return;
         }
 
-        $nonce = wp_unslash($_GET['cfgp_review_nonce']);
-        if ($nonce !== sanitize_text_field($nonce) || !wp_verify_nonce($nonce, 'cfgp-dismiss-review')) {
+        $nonce = sanitize_text_field(wp_unslash($_GET['cfgp_review_nonce']));
+        if ($nonce !== wp_unslash($_GET['cfgp_review_nonce']) || !wp_verify_nonce($nonce, 'cfgp-dismiss-review')) {
             return;
         }
 

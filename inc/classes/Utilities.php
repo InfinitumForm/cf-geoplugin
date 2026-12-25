@@ -341,7 +341,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
     }
 
     /**
-     * GeoAPI powers routine lookups unless an administrator disables them.
+     * Check whether an administrator has authorized GeoAPI requests.
      */
     public static function service_connected()
     {
@@ -349,24 +349,14 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
             return false;
         }
 
-        $multisite = is_multisite();
-        $choice = $multisite && CFGP_NETWORK_ADMIN ? get_site_option('cfgp_geoapi_connected', null)
-            : get_option('cfgp_geoapi_connected', null);
-        if ($choice === 'enabled' || $choice === 'disabled') {
-            return $choice === 'enabled';
-        }
-
-        // The old boolean disconnect was stored as an empty string. A later build
-        // wrote '0' both on activation and on disconnect, so it is ambiguous.
-        if (in_array($choice, ['', false], true)) {
+        // The plugin can perform lookups during bootstrap, before admin-post saves consent.
+        if (is_admin() && sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST'
+            && basename(sanitize_text_field(wp_unslash($_SERVER['SCRIPT_NAME'] ?? ''))) === 'admin-post.php'
+            && sanitize_text_field(wp_unslash($_POST['action'] ?? '')) === CFGP_Consent::ACTION) {
             return false;
         }
 
-        if ($multisite && !CFGP_NETWORK_ADMIN) {
-            return get_site_option('cfgp_geoapi_connected', null) !== 'disabled';
-        }
-
-        return true;
+        return CFGP_Consent::connected();
     }
 
     /**
@@ -407,7 +397,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
         }
 
         $path = rtrim((string)wp_parse_url($url, PHP_URL_PATH), '/');
-        if (!self::service_connected() && basename($path) !== 'authentication') {
+        if (!self::service_connected()) {
             return false;
         }
         $method = self::api_request_method($geolocation ? '/v3' : $path, $data);
@@ -821,6 +811,21 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
         }
     }
 
+    private static function clean_query_value($value)
+    {
+        if (is_array($value)) {
+            $clean = [];
+            foreach ($value as $key => $item) {
+                if (is_int($key) || ($key !== '' && sanitize_text_field($key) === $key)) {
+                    $clean[$key] = self::clean_query_value($item);
+                }
+            }
+            return $clean;
+        }
+        // Preserve literal percent sequences in decoded query data until the URL is built.
+        return is_string($value) ? preg_replace('/[\x00-\x1f\x7f]/', '', wp_strip_all_tags(wp_check_invalid_utf8($value))) : '';
+    }
+
     /*
      * Safe and SEO redirections to new location
      * @verson    1.0.0
@@ -870,12 +875,20 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
             $location_parts = apply_filters('cfgp/redirect/location_parts', $location_parts, $location, $status);
 
             foreach ($location_parts as $key => $match) {
-                if (urldecode($match) == '*') {
-					$location_parts[$key] = ($_GET[$key] ?? null) ?: null;
+                if ($match === '*') {
+                    if (isset($_GET[$key])) {
+                        $location_parts[$key] = self::clean_query_value(wp_unslash($_GET[$key]));
+                    } else {
+                        unset($location_parts[$key]);
+                    }
                 }
             }
 
-            $location = add_query_arg($location_parts, $location);
+            $url_parts = explode('#', $location, 2);
+            $base = explode('?', $url_parts[0], 2);
+            $query = http_build_query($location_parts, '', '&', PHP_QUERY_RFC3986);
+            $location = $base[0] . ($query === '' ? '' : '?' . $query)
+                . (isset($url_parts[1]) ? '#' . $url_parts[1] : '');
 
             unset($location_parts);
         }
@@ -1082,6 +1095,10 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      */
 	public static function is_connected(int $ttl = 15): bool
 	{
+		if (!self::service_connected()) {
+			return false;
+		}
+
 		// ---- 0) Cached short-circuit (plugin cache or WP transients) ----
 		$cache_key = 'cfgp_is_connected';
 		$cached    = (class_exists('CFGP_Cache') && method_exists('CFGP_Cache', 'get'))
@@ -1090,10 +1107,6 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 
 		if ($cached) {
 			return true;
-		}
-
-		if (!self::service_connected()) {
-			return false;
 		}
 
 		$targets = apply_filters('cfgp_connectivity_targets', [
@@ -1342,7 +1355,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
 
         if (empty($country_code)) {
             $API          = CFGP_Cache::get('API');
-            $country_code = $API['country_code'];
+            $country_code = $API['country_code'] ?? '';
         }
 
         $flag_slug = trim(strtolower($country_code));
@@ -1444,7 +1457,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
             }
         }
 
-        $return = sanitize_text_field($_REQUEST[$name] ?? $default);
+        $return = sanitize_text_field(isset($_REQUEST[$name]) ? wp_unslash($_REQUEST[$name]) : $default);
 
         if ($session === true) {
             CFGP_Cache::set($session_name, $return);
@@ -1482,7 +1495,7 @@ if (!class_exists('CFGP_U', false)) : class CFGP_U
      */
     public static function request($name, $default = '')
     {
-        return (isset($_REQUEST[$name]) ? CFGP_Options::sanitize($_REQUEST[$name]) : $default);
+        return (isset($_REQUEST[$name]) ? CFGP_Options::sanitize(wp_unslash($_REQUEST[$name])) : $default);
     }
 
     /*

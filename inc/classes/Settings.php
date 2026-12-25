@@ -68,9 +68,10 @@ if (!class_exists('CFGP_Settings', false)) :
             $parse_url = CFGP_U::parse_url();
             $url       = $parse_url['url'];
 
-            if ($nonce = CFGP_U::request_string('nonce', false)) {
+            if ($nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? $_GET['nonce'] ?? ''))) {
                 if (wp_verify_nonce($nonce, CFGP_NAME.'-save-settings') !== false) {
                     if (isset($_POST['cf-geoplugin']) && is_array($_POST['cf-geoplugin'])) {
+                        // set() validates nested keys and sanitizes values before filters and storage.
                         if (CFGP_Options::set(wp_unslash($_POST['cf-geoplugin']))) {
                             $url = remove_query_arg('save_settings');
                             $url = remove_query_arg('nonce');

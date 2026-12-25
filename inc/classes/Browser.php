@@ -166,10 +166,7 @@ final class CFGP_Browser
     public function reset($use_client_hints = true)
     {
         $this->_use_client_hints = (bool) $use_client_hints;
-        $ua = isset($_SERVER['HTTP_USER_AGENT']) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
-        if (function_exists('sanitize_text_field')) {
-            $ua = sanitize_text_field($ua);
-        }
+        $ua = self::current_user_agent();
         $this->_agent        = $ua;
         $this->_browser_name = self::BROWSER_UNKNOWN;
         $this->_version      = self::BROWSER_UNKNOWN;
@@ -463,7 +460,7 @@ final class CFGP_Browser
 
     private function server(string $key)
     {
-        return isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? $_SERVER[$key] : null;
+        return isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? sanitize_text_field(wp_unslash($_SERVER[$key])) : null;
     }
 
     /**
@@ -472,7 +469,7 @@ final class CFGP_Browser
     private static function current_user_agent()
     {
         return isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT'])
-            ? $_SERVER['HTTP_USER_AGENT']
+            ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']))
             : '';
     }
 
@@ -493,7 +490,7 @@ final class CFGP_Browser
         $values = [];
 
         foreach ($keys as $key) {
-            $values[] = isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? $_SERVER[$key] : '';
+            $values[] = isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? sanitize_text_field(wp_unslash($_SERVER[$key])) : '';
         }
 
         return implode('|', $values);

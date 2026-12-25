@@ -132,8 +132,9 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
             CFGP_CLASS . '/Media.php',					// Media class
             CFGP_CLASS . '/Taxonomy.php',				// Taxonomy class
             CFGP_CLASS . '/Geo_Banner.php',				// Post Type class
-            CFGP_CLASS . '/class-cfgp-api-state.php',
-            CFGP_CLASS . '/class-cfgp-api-installation.php',
+            CFGP_CLASS . '/API_State.php',
+            CFGP_CLASS . '/Consent.php',
+            CFGP_CLASS . '/API_Installation.php',
             CFGP_CLASS . '/API.php',					// API class
             CFGP_CLASS . '/Metabox.php',				// Metabox class
             CFGP_CLASS . '/SEO.php',					// SEO class
@@ -176,6 +177,8 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
         if (CFGP_U::is_rest_enabled()) {
             add_action('cfgp/init/run', ['CFGP_REST', 'rest_api_init_v1_return']);
         }
+
+        CFGP_Consent::register();
 		
 		// Site Health
 		add_filter( 'site_status_tests', array( 'CFGP_Site_Health', 'register_tests' ) );
@@ -328,16 +331,14 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
      */
     public static function activation()
     {
-        return CFGP_Global::register_activation_hook(function () {
+        return CFGP_Global::register_activation_hook(function ($network_wide) {
             if (!current_user_can('activate_plugins')) {
                 return;
             }
 
+            CFGP_Consent::record_activation($network_wide);
             cfgp_get_w3tc_dynamic_security_key();
             add_option('cfgp-rest-token-policy-start', time(), '', false);
-            CFGP_API_Installation::initialize();
-            // clear old cache
-            CFGP_U::flush_plugin_cache();
 
             // Let's reload textdomain
             if (is_textdomain_loaded(CFGP_NAME)) {
@@ -378,7 +379,6 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
             if (CFGP_VERSION !== $installed && version_compare($installed, '9.0.1', '>=') && version_compare($installed, '9.1.0', '<')) {
                 // This release uses existing settings and geolocation caches.
                 add_option('cfgp-rest-token-policy-start', time(), '', false);
-                CFGP_API_Installation::initialize();
                 self::install_update_database();
                 update_option(CFGP_NAME . '-version', CFGP_VERSION, false);
                 return;
@@ -391,11 +391,6 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
             cfgp_get_w3tc_dynamic_security_key();
 
             if (CFGP_VERSION !== $installed) {
-                // Get global variables
-                global $wpdb;
-                // clear old cache
-                CFGP_U::flush_plugin_cache();
-
                 // Let's reload textdomain
                 if (is_textdomain_loaded(CFGP_NAME)) {
                     unload_textdomain(CFGP_NAME);
@@ -496,10 +491,10 @@ if (!class_exists('CFGP_Init', false)) : final class CFGP_Init
             return;
         }
 
-        $last_execution = get_transient('delete_expired_transients_last_run');
+        $last_execution = get_transient('cfgp-delete-expired-transients-last-run');
 
         if (false === $last_execution || (time() - $last_execution) > 300) {
-            set_transient('delete_expired_transients_last_run', time(), 300);
+            set_transient('cfgp-delete-expired-transients-last-run', time(), 300);
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct cleanup query is required to remove expired plugin transients from core options rows.
             $wpdb->query(

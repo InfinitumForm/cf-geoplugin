@@ -277,13 +277,19 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
             return false;
         }
 
-        self::save_recovery_record([
+        $saved = self::save_recovery_record([
             'hash'       => self::secret_hash($token),
             'created_at' => CFGP_TIME,
             'created_by' => absint($user_id),
+            // Restrict network recovery to the site whose login URL was generated.
+            'blog_id'    => get_current_blog_id(),
             'used_at'    => null,
             'revoked'    => false,
         ]);
+
+        if (!$saved) {
+            return false;
+        }
 
         return add_query_arg('cfgp_recovery', '1', home_url('/')) . '#token=' . $token;
     }
@@ -295,14 +301,14 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
     {
         $record = self::get_recovery_record();
 
-        // Invalidate every outstanding restricted login session as well.
-        self::revoke_recovery_sessions();
-
         if (is_array($record)) {
             $record['hash']    = null;
             $record['revoked'] = true;
             self::save_recovery_record($record);
         }
+
+        // Revoke the link before invalidating sessions so an in-flight redemption cannot use the new version.
+        self::revoke_recovery_sessions();
     }
 
     /**
@@ -333,13 +339,16 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
 
         self::send_recovery_headers();
 
-        if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
-            $token = isset($_POST['cfgp_recovery_token'])
+        $method = isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD'])
+            ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD']))
+            : '';
+
+        if ($method === 'POST') {
+            $token = isset($_POST['cfgp_recovery_token']) && is_string($_POST['cfgp_recovery_token'])
                 ? trim(sanitize_text_field(wp_unslash($_POST['cfgp_recovery_token'])))
                 : '';
 
-            if (self::validate_recovery_token($token)) {
-                self::create_recovery_session();
+            if (self::redeem_recovery_token($token)) {
                 wp_safe_redirect(wp_login_url(admin_url()));
                 exit;
             }
@@ -386,61 +395,103 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
             && isset($session['hash'])
             && isset($session['version'])
             && hash_equals($session['hash'], $hash)
-            && absint($session['version']) === self::get_recovery_session_version()
+            && absint($session['version']) === self::get_recovery_session_version(!empty($session['network']))
         );
     }
 
     /**
-     * Validate a submitted one-time token without exposing its state.
+     * Redeem a submitted one-time token without exposing its state.
      *
      * @param string $token Recovery token.
-     * @return bool
+     * @return bool Whether a login session is ready.
      */
-    private static function validate_recovery_token($token)
+    private static function redeem_recovery_token($token)
     {
         if (empty($token) || self::recovery_rate_limited()) {
             return false;
         }
 
-        $record = self::get_recovery_record();
-        $hash   = self::secret_hash($token);
+        $hash = self::secret_hash($token);
 
-        if (
-            !is_array($record)
-            || !empty($record['revoked'])
-            || !empty($record['used_at'])
-            || empty($record['hash'])
-            || !hash_equals($record['hash'], $hash)
-        ) {
-            self::record_recovery_failure();
+        // The public endpoint runs outside network admin. Check each scope
+        // explicitly, and never accept a network token on an unrelated site.
+        foreach (is_multisite() ? [false, true] : [false] as $network) {
+            $record = self::get_recovery_record($network);
+            if (!is_array($record)
+                || !empty($record['revoked'])
+                || !empty($record['used_at'])
+                || empty($record['hash'])
+                || !is_string($record['hash'])
+                || !hash_equals($record['hash'], $hash)) {
+                continue;
+            }
 
-            return false;
+            if ($network) {
+                // Older network records have no site ID and were generated
+                // against the main site. Keep those links compatible.
+                $blog_id = isset($record['blog_id']) ? absint($record['blog_id']) : get_main_site_id();
+                if ($blog_id !== get_current_blog_id()) {
+                    continue;
+                }
+            }
+
+            if (!self::create_recovery_session($record, $network)) {
+                return false;
+            }
+            self::clear_recovery_rate_limit();
+
+            return true;
         }
 
-        // Invalidate the token before creating a restricted login session.
-        $record['hash']    = null;
-        $record['used_at'] = CFGP_TIME;
-        self::save_recovery_record($record);
-        self::clear_recovery_rate_limit();
+        self::record_recovery_failure();
 
-        return true;
+        return false;
     }
 
     /**
-     * Create an independent, restricted fifteen-minute login session.
+     * Store a restricted login session before attempting to consume the link.
      */
-    private static function create_recovery_session()
+    private static function create_recovery_session($record, $network)
     {
-        $token = self::base64url_encode(random_bytes(32));
+        if (headers_sent()) {
+            return false;
+        }
+
+        try {
+            $token = self::base64url_encode(random_bytes(32));
+        } catch (Exception $exception) {
+            return false;
+        }
+
         $hash  = self::secret_hash($token);
+        $key   = 'cfgp_defender_recovery_session_' . $hash;
         $ttl   = 15 * MINUTE_IN_SECONDS;
 
-        set_transient('cfgp_defender_recovery_session_' . $hash, [
+        if (!set_transient($key, [
             'hash'    => $hash,
-            'version' => self::get_recovery_session_version(),
-        ], $ttl);
+            'version' => self::get_recovery_session_version($network),
+            'network' => $network,
+        ], $ttl)) {
+            delete_transient($key);
+            return false;
+        }
 
-        self::set_recovery_cookie($token, CFGP_TIME + $ttl);
+        $consumed = $record;
+        $consumed['hash']          = null;
+        $consumed['used_at']       = CFGP_TIME;
+        $consumed['redemption_id'] = $hash;
+        if (!self::replace_recovery_record($record, $consumed, $network)) {
+            delete_transient($key);
+            return false;
+        }
+
+        if (!self::set_recovery_cookie($token, CFGP_TIME + $ttl)) {
+            delete_transient($key);
+            self::replace_recovery_record($consumed, $record, $network);
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -470,10 +521,11 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
     /**
      * @return int
      */
-    private static function get_recovery_session_version()
+    private static function get_recovery_session_version($network = null)
     {
         $option = CFGP_NAME . '-defender-recovery-session-version';
-        $version = CFGP_NETWORK_ADMIN ? get_site_option($option, 0) : get_option($option, 0);
+        $network = $network === null ? CFGP_NETWORK_ADMIN : $network;
+        $version = $network ? get_site_option($option, 0) : get_option($option, 0);
 
         return absint($version);
     }
@@ -481,12 +533,13 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
     /**
      * @param int $version Recovery session version.
      */
-    private static function save_recovery_session_version($version)
+    private static function save_recovery_session_version($version, $network = null)
     {
         $option = CFGP_NAME . '-defender-recovery-session-version';
+        $network = $network === null ? CFGP_NETWORK_ADMIN : $network;
 
-        if (CFGP_NETWORK_ADMIN) {
-            update_site_option($option, absint($version), false);
+        if ($network) {
+            update_site_option($option, absint($version));
         } else {
             update_option($option, absint($version), false);
         }
@@ -556,7 +609,10 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
      */
     private static function recovery_rate_limit_key()
     {
-        $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+        $ip = isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])
+            ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']))
+            : '';
+        $ip = filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '';
 
         return 'cfgp_defender_recovery_rate_' . hash_hmac('sha256', $ip, wp_salt('auth'));
     }
@@ -566,7 +622,8 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
      */
     private static function is_recovery_request()
     {
-        return isset($_GET['cfgp_recovery']) && (string) $_GET['cfgp_recovery'] === '1';
+        return isset($_GET['cfgp_recovery']) && is_string($_GET['cfgp_recovery'])
+            && sanitize_text_field(wp_unslash($_GET['cfgp_recovery'])) === '1';
     }
 
     /**
@@ -578,7 +635,8 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
 
         return (
             $pagenow === 'wp-login.php'
-            || (isset($_SERVER['SCRIPT_NAME']) && basename($_SERVER['SCRIPT_NAME']) === 'wp-login.php')
+            || (isset($_SERVER['SCRIPT_NAME']) && is_string($_SERVER['SCRIPT_NAME'])
+                && basename(sanitize_text_field(wp_unslash($_SERVER['SCRIPT_NAME']))) === 'wp-login.php')
         );
     }
 
@@ -603,25 +661,70 @@ if (!class_exists('CFGP_Defender', false)) : class CFGP_Defender extends CFGP_Gl
     /**
      * @return array|false
      */
-    private static function get_recovery_record()
+    private static function get_recovery_record($network = null)
     {
         $option = CFGP_NAME . '-defender-recovery';
+        $network = $network === null ? CFGP_NETWORK_ADMIN : $network;
 
-        return CFGP_NETWORK_ADMIN ? get_site_option($option, false) : get_option($option, false);
+        return $network ? get_site_option($option, false) : get_option($option, false);
     }
 
     /**
      * @param array $record Recovery token metadata.
+     * @param bool|null $network Explicit storage scope, or the current admin scope.
+     * @return bool Whether the recovery record was saved.
      */
-    private static function save_recovery_record($record)
+    private static function save_recovery_record($record, $network = null)
     {
         $option = CFGP_NAME . '-defender-recovery';
+        $network = $network === null ? CFGP_NETWORK_ADMIN : $network;
 
-        if (CFGP_NETWORK_ADMIN) {
-            update_site_option($option, $record, false);
-        } else {
-            update_option($option, $record, false);
+        if ($network) {
+            return update_site_option($option, $record);
         }
+
+        return update_option($option, $record, false);
+    }
+
+    /**
+     * Replace the stored record only if it still matches the validated value.
+     */
+    private static function replace_recovery_record($expected, $record, $network)
+    {
+        global $wpdb;
+
+        $option = CFGP_NAME . '-defender-recovery';
+        $expected = maybe_serialize($expected);
+        $replacement = maybe_serialize($record);
+
+        if ($network) {
+            $network_id = get_current_network_id();
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A conditional update is required to consume a recovery token atomically.
+            $updated = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->sitemeta} SET meta_value = %s WHERE site_id = %d AND meta_key = %s AND CAST(meta_value AS BINARY) = %s",
+                $replacement,
+                $network_id,
+                $option,
+                $expected
+            ));
+            if ($updated) {
+                wp_cache_delete($network_id . ':' . $option, 'site-options');
+            }
+        } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A conditional update is required to consume a recovery token atomically.
+            $updated = $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS BINARY) = %s",
+                $replacement,
+                $option,
+                $expected
+            ));
+            if ($updated) {
+                wp_cache_delete($option, 'options');
+                wp_cache_delete('alloptions', 'options');
+            }
+        }
+
+        return $updated > 0;
     }
 
     /**

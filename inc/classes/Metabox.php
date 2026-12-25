@@ -69,7 +69,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
                     $prepared_data = array_filter($prepared_data);
 
                     foreach ($prepared_data as $data) {
-                        $data = CFGP_Options::sanitize($data);
+                        // CFGP_U::request() already sanitized every nested key and value.
 
                         if (isset($data['url']) && !empty($data['url'])) {
                             if (!CFGP_SEO::is_valid_redirection(
@@ -101,7 +101,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
         // Geo Tags
         if (in_array($post_type, CFGP_Options::get('enable_geo_tag', []), true)
             && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cfgp_geotag_nonce'] ?? '')), 'cfgp-save-geotag')) {
-            if (CFGP_Options::sanitize(wp_unslash($_POST['cfgp-geotag-enable'] ?? false))) {
+            if (sanitize_text_field(wp_unslash($_POST['cfgp-geotag-enable'] ?? '')) === '1') {
                 foreach ([
                     'cfgp-dc-title',
                     'cfgp-region',
@@ -109,7 +109,7 @@ if (!class_exists('CFGP_Metabox', false)) : class CFGP_Metabox extends CFGP_Glob
                     'cfgp-latitude',
                     'cfgp-longitude',
                 ] as $meta) {
-                    update_post_meta($post_id, $meta, wp_slash(CFGP_Options::sanitize(wp_unslash($_POST[$meta] ?? false))));
+                    update_post_meta($post_id, $meta, wp_slash(sanitize_text_field(wp_unslash($_POST[$meta] ?? ''))));
                 }
                 update_post_meta($post_id, 'cfgp-geotag-enable', 1);
             } else {

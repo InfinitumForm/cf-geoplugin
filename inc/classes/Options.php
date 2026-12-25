@@ -120,19 +120,26 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
         // Get default keys
         $filter = apply_filters('cfgp/options/set/filter', array_keys($default_options));
 
+        $value = self::sanitize($value);
+        $name_or_array = is_array($name_or_array) ? self::sanitize($name_or_array)
+            : (is_string($name_or_array) && sanitize_key($name_or_array) === strtolower($name_or_array) ? $name_or_array : '');
+
         // Collect and set new values
         if (!empty($name_or_array)) {
             if (is_array($name_or_array)) {
                 $clear_cache   = true;
-                $name_or_array = array_merge(
+                $name_or_array = array_replace(
                     (!empty($options) ? $options : $default_options),
                     $name_or_array
                 );
+                $clean_fields = $name_or_array;
                 $name_or_array = apply_filters('cfgp/options/set/fields', $name_or_array, $options, $default_options);
 
                 foreach ($name_or_array as $key => $val) {
                     if (in_array($key, $filter, true) !== false) {
-                        $options[$key] = self::sanitize($val);
+                        $name_or_array[$key] = array_key_exists($key, $clean_fields) && $clean_fields[$key] === $val
+                            ? $val : self::sanitize($val);
+                        $options[$key] = $name_or_array[$key];
                     } else {
                         unset($name_or_array[$key]);
                     }
@@ -142,7 +149,7 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
                 $name = apply_filters("cfgp/options/set/field/{$name}", $name, $default_options);
 
                 if (in_array($name, $filter, true) !== false) {
-                    $options[$name] = self::sanitize($value);
+                    $options[$name] = $value;
                 }
             }
         }
@@ -233,12 +240,24 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
 
             if (!empty($str)) {
                 foreach ($str as $key => $obj) {
+                    if (!is_int($key) && ($key === '' || sanitize_text_field($key) !== $key)) {
+                        continue;
+                    }
+                    if (!is_scalar($obj) && !is_array($obj) && $obj !== null) {
+                        continue;
+                    }
                     $data[$key] = self::sanitize($obj);
                 }
             }
 
             return $data;
         } else {
+            if (is_bool($str) || $str === null) {
+                return $str;
+            }
+            if (!is_scalar($str)) {
+                return '';
+            }
             if (is_numeric($str)) {
                 $str = sanitize_text_field($str);
 
@@ -248,15 +267,13 @@ if (!class_exists('CFGP_API', false)) : class CFGP_Options
                     $str = floatval($str);
                 }
             } elseif (filter_var($str, FILTER_VALIDATE_URL) !== false) {
-                return esc_url($str);
+                return esc_url_raw($str);
             } elseif (preg_match('/^([0-9a-z-_.]+@[0-9a-z-_.]+.[a-z]{2,8})$/i', $str)) {
                 $str = trim($str, '&$%#?!.;:,');
                 $str = sanitize_email($str);
 
                 return CFGP_U::strtolower($str);
-            } elseif (is_bool($str)) {
-                $str = ($str ? true : false);
-            } elseif (!is_bool($str) && in_array(strtolower($str), ['true','false'], true)) {
+            } elseif (in_array(strtolower($str), ['true','false'], true)) {
                 $str = (strtolower($str) == 'true');
             } else {
                 $str = html_entity_decode($str);

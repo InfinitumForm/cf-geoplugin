@@ -14,6 +14,8 @@ $options = apply_filters('cfgp/settings', []);
     <h1 class="wp-heading-inline"><i class="cfa cfa-globe"></i> <?php esc_html_e('Settings', 'cf-geoplugin'); ?></h1>
     <hr class="wp-header-end">
 
+    <?php CFGP_Consent::disconnect_control(); ?>
+
     <div id="post">
       <div id="poststuff" class="metabox-holder has-right-sidebar">
 

@@ -2,16 +2,15 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Geo Controller - IP Geolocation & Geotargeting 9.1.1\n"
+"Project-Id-Version: Geo Controller - IP Geolocation & Geotargeting 9.1.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/cf-geoplugin\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T22:55:54+00:00\n"
+"POT-Creation-Date: 2026-12-23T15:49:20+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: cf-geoplugin\n"
 
 #. Plugin Name of the plugin
@@ -39,40 +38,40 @@ msgstr ""
 msgid "https://infinitumform.com/"
 msgstr ""
 
-#: inc/classes/Admin.php:93
-#: inc/classes/Admin.php:590
-#: inc/classes/Admin.php:594
+#: inc/classes/Admin.php:94
+#: inc/classes/Admin.php:643
+#: inc/classes/Admin.php:647
 #: inc/classes/Geo_Banner.php:455
-#: inc/classes/Settings.php:198
 #: inc/classes/Settings.php:199
+#: inc/classes/Settings.php:200
 #: inc/settings/settings.php:14
 msgid "Settings"
 msgstr ""
 
-#: inc/classes/Admin.php:94
-#: inc/classes/Admin.php:794
+#: inc/classes/Admin.php:95
+#: inc/classes/Admin.php:851
 #: inc/classes/Help.php:102
 #: inc/classes/Help.php:103
 #: inc/classes/Notifications.php:670
 #: inc/filters/settings-rest.php:52
-#: inc/settings/sidebar.php:287
+#: inc/settings/sidebar.php:311
 msgid "Documentation"
 msgstr ""
 
-#: inc/classes/Admin.php:113
+#: inc/classes/Admin.php:114
 msgid "Leave a review"
 msgstr ""
 
-#: inc/classes/Admin.php:114
+#: inc/classes/Admin.php:115
 msgid "Review"
 msgstr ""
 
-#: inc/classes/Admin.php:132
-#: inc/classes/Admin.php:420
-#: inc/classes/Admin.php:516
-#: inc/classes/Admin.php:520
-#: inc/classes/Settings.php:140
+#: inc/classes/Admin.php:133
+#: inc/classes/Admin.php:473
+#: inc/classes/Admin.php:569
+#: inc/classes/Admin.php:573
 #: inc/classes/Settings.php:141
+#: inc/classes/Settings.php:142
 #: inc/classes/Site_Health.php:73
 #: inc/plugins/elementor/elementor.php:72
 #: inc/plugins/elementor/elementor.php:206
@@ -81,371 +80,362 @@ msgstr ""
 msgid "Geo Controller"
 msgstr ""
 
-#: inc/classes/Admin.php:144
+#: inc/classes/Admin.php:150
 msgid "Geo Controller Live News & Info"
 msgstr ""
 
-#: inc/classes/Admin.php:230
-#: inc/classes/Admin.php:331
+#: inc/classes/Admin.php:281
+#: inc/classes/Admin.php:383
 msgid "Read more at Geo Controller site"
 msgstr ""
 
-#: inc/classes/Admin.php:252
-#: inc/classes/Admin.php:354
+#: inc/classes/Admin.php:303
+#: inc/classes/Admin.php:406
 msgid "No news for today."
 msgstr ""
 
-#: inc/classes/Admin.php:361
-#: inc/classes/Admin.php:716
+#: inc/classes/Admin.php:413
+#: inc/classes/Admin.php:769
 #: inc/classes/Metabox.php:237
 msgid "Country code"
 msgstr ""
 
-#: inc/classes/Admin.php:362
-#: inc/classes/Admin.php:718
+#: inc/classes/Admin.php:414
+#: inc/classes/Admin.php:771
 msgid "Country full name"
 msgstr ""
 
-#: inc/classes/Admin.php:370
-#: inc/classes/Admin.php:722
+#: inc/classes/Admin.php:422
+#: inc/classes/Admin.php:775
 msgid "Region code"
 msgstr ""
 
-#: inc/classes/Admin.php:371
-#: inc/classes/Admin.php:724
+#: inc/classes/Admin.php:423
+#: inc/classes/Admin.php:777
 msgid "Region full name"
 msgstr ""
 
-#: inc/classes/Admin.php:379
-#: inc/classes/Admin.php:728
+#: inc/classes/Admin.php:431
+#: inc/classes/Admin.php:781
 msgid "City name"
 msgstr ""
 
-#: inc/classes/Admin.php:388
-#: inc/classes/Admin.php:732
+#: inc/classes/Admin.php:440
+#: inc/classes/Admin.php:785
 #: inc/classes/Geo_Banner.php:407
 #: inc/classes/SEO_Redirection_Table.php:244
-#: inc/classes/Settings.php:183
+#: inc/classes/Settings.php:184
 #: inc/classes/Taxonomy.php:158
 #: inc/classes/Taxonomy.php:174
 msgid "Postcode"
 msgstr ""
 
-#: inc/classes/Admin.php:409
-msgid "When an administrator connects GeoAPI, enabled location-dependent features may send visitor and server IP addresses, the site hostname, the plugin version, and relevant lookup options to the Geo Controller service. Routine lookups omit administrator email and the WordPress version."
-msgstr ""
-
-#: inc/classes/Admin.php:410
+#: inc/classes/Admin.php:463
 msgid "If Google Maps is enabled and embedded, visitors’ browsers may also connect directly to Google Maps."
 msgstr ""
 
 #. translators: %s: link to the Geo Controller privacy policy.
-#: inc/classes/Admin.php:414
-#, php-format
+#: inc/classes/Admin.php:467
 msgid "This website uses API services, technology and goods from the Geo Controller and that part belongs to the <a href=\"%1$s\" target=\"_blank\">Geo Controller Privacy Policy</a>."
 msgstr ""
 
-#: inc/classes/Admin.php:527
-#: inc/classes/Admin.php:531
+#: inc/classes/Admin.php:580
+#: inc/classes/Admin.php:584
 #: inc/classes/Geo_Banner.php:447
 #: inc/classes/Help.php:77
 #: inc/settings/main_page.php:78
 msgid "Shortcodes"
 msgstr ""
 
-#: inc/classes/Admin.php:539
-#: inc/classes/Admin.php:543
-#: inc/classes/Settings.php:152
+#: inc/classes/Admin.php:592
+#: inc/classes/Admin.php:596
 #: inc/classes/Settings.php:153
+#: inc/classes/Settings.php:154
 #: inc/filters/settings.php:698
 #: inc/settings/google_map.php:31
 msgid "Google Map"
 msgstr ""
 
-#: inc/classes/Admin.php:552
-#: inc/classes/Admin.php:556
-#: inc/classes/Settings.php:163
+#: inc/classes/Admin.php:605
+#: inc/classes/Admin.php:609
 #: inc/classes/Settings.php:164
+#: inc/classes/Settings.php:165
 msgid "Site Protection"
 msgstr ""
 
-#: inc/classes/Admin.php:565
-#: inc/classes/Admin.php:569
+#: inc/classes/Admin.php:618
+#: inc/classes/Admin.php:622
 #: inc/classes/Geo_Banner.php:216
 #: inc/classes/Geo_Banner.php:217
-#: inc/classes/Settings.php:174
 #: inc/classes/Settings.php:175
+#: inc/classes/Settings.php:176
 msgid "Geo Banner"
 msgstr ""
 
-#: inc/classes/Admin.php:578
-#: inc/classes/Admin.php:582
+#: inc/classes/Admin.php:631
+#: inc/classes/Admin.php:635
 #: inc/classes/Metabox.php:132
-#: inc/classes/Settings.php:229
 #: inc/classes/Settings.php:230
-#: inc/classes/Settings.php:241
+#: inc/classes/Settings.php:231
+#: inc/classes/Settings.php:242
 #: inc/filters/seo_redirection_table.php:23
 #: inc/filters/settings.php:345
 msgid "SEO Redirection"
 msgstr ""
 
-#: inc/classes/Admin.php:601
-#: inc/classes/Admin.php:605
-#: inc/classes/Settings.php:190
+#: inc/classes/Admin.php:654
+#: inc/classes/Admin.php:658
 #: inc/classes/Settings.php:191
+#: inc/classes/Settings.php:192
 msgid "Debug Mode"
 msgstr ""
 
-#: inc/classes/Admin.php:613
-#: inc/classes/Admin.php:617
-#: inc/classes/Settings.php:208
+#: inc/classes/Admin.php:666
+#: inc/classes/Admin.php:670
 #: inc/classes/Settings.php:209
-#: inc/settings/debug.php:174
+#: inc/classes/Settings.php:210
 msgid "License"
 msgstr ""
 
-#: inc/classes/Admin.php:624
-#: inc/classes/Admin.php:628
-#: inc/classes/Settings.php:217
+#: inc/classes/Admin.php:677
+#: inc/classes/Admin.php:681
 #: inc/classes/Settings.php:218
+#: inc/classes/Settings.php:219
 msgid "Connect API Subscription"
 msgstr ""
 
-#: inc/classes/Admin.php:644
+#: inc/classes/Admin.php:697
 msgid "Today's course"
 msgstr ""
 
-#: inc/classes/Admin.php:710
-#: inc/classes/Admin.php:762
+#: inc/classes/Admin.php:763
+#: inc/classes/Admin.php:819
 #: inc/classes/Metabox.php:689
 msgid "Data will lost , Do you wish to continue?"
 msgstr ""
 
-#: inc/classes/Admin.php:711
-#: inc/classes/Admin.php:763
+#: inc/classes/Admin.php:764
+#: inc/classes/Admin.php:820
 #: inc/classes/Metabox.php:690
-#: inc/settings/sidebar.php:68
-#: inc/settings/sidebar.php:264
+#: inc/settings/sidebar.php:288
 msgid "Loading..."
 msgstr ""
 
-#: inc/classes/Admin.php:712
-#: inc/classes/Admin.php:764
+#: inc/classes/Admin.php:765
+#: inc/classes/Admin.php:821
 #: inc/classes/Metabox.php:691
 msgid "Not Found!"
 msgstr ""
 
-#: inc/classes/Admin.php:713
+#: inc/classes/Admin.php:766
 msgid "Search"
 msgstr ""
 
-#: inc/classes/Admin.php:717
+#: inc/classes/Admin.php:770
 msgid "Country codes are short (2 letters) alphabetic or numeric geographical codes developed to represent countries and dependent areas, for use in data processing and communications."
 msgstr ""
 
-#: inc/classes/Admin.php:719
+#: inc/classes/Admin.php:772
 msgid "The name of the country must be written in English without spelling errors."
 msgstr ""
 
-#: inc/classes/Admin.php:723
+#: inc/classes/Admin.php:776
 msgid "Region codes are short (2 letters) alphabetic or numeric geographical codes developed to represent countries and dependent areas, for use in data processing and communications."
 msgstr ""
 
-#: inc/classes/Admin.php:725
+#: inc/classes/Admin.php:778
 msgid "The name of the region must be written in English without spelling errors."
 msgstr ""
 
-#: inc/classes/Admin.php:729
+#: inc/classes/Admin.php:782
 msgid "The city name must be written in the original city name."
 msgstr ""
 
-#: inc/classes/Admin.php:733
+#: inc/classes/Admin.php:786
 #: inc/classes/Taxonomy.php:157
 msgid "The postcode name must be written in the original international format."
 msgstr ""
 
-#: inc/classes/Admin.php:761
+#: inc/classes/Admin.php:818
 msgid "Select or Upload CSV file"
 msgstr ""
 
-#: inc/classes/Admin.php:766
+#: inc/classes/Admin.php:823
 msgid "Close"
 msgstr ""
 
-#: inc/classes/Admin.php:769
+#: inc/classes/Admin.php:826
 msgid "There are no news at the moment."
 msgstr ""
 
-#: inc/classes/Admin.php:770
+#: inc/classes/Admin.php:827
 msgid "ERROR! Can't load news feed."
 msgstr ""
 
-#: inc/classes/Admin.php:773
+#: inc/classes/Admin.php:830
 msgid "Option saved successfuly!"
 msgstr ""
 
-#: inc/classes/Admin.php:774
+#: inc/classes/Admin.php:831
 msgid "There was some unexpected system error. Changes not saved!"
 msgstr ""
 
-#: inc/classes/Admin.php:775
+#: inc/classes/Admin.php:832
 msgid "Changes not saved for unexpected reasons. Try again!"
 msgstr ""
 
-#: inc/classes/Admin.php:776
+#: inc/classes/Admin.php:833
 msgid "Option you provide not match to global variables. Permission denied!"
 msgstr ""
 
 #. translators: %d: number of saved CSV records.
-#: inc/classes/Admin.php:780
-#, php-format
+#: inc/classes/Admin.php:837
 msgid "Successfuly saved %d records."
 msgstr ""
 
 #. translators: %d: number of CSV rows that failed to import.
-#: inc/classes/Admin.php:782
-#, php-format
+#: inc/classes/Admin.php:839
 msgid "Failed to add %d rows."
 msgstr ""
 
-#: inc/classes/Admin.php:783
+#: inc/classes/Admin.php:840
 msgid "Upload CSV file."
 msgstr ""
 
-#: inc/classes/Admin.php:784
+#: inc/classes/Admin.php:841
 msgid "The file must be comma separated CSV type"
 msgstr ""
 
-#: inc/classes/Admin.php:785
+#: inc/classes/Admin.php:842
 msgid "Are you sure, you want to exit?\\nChanges wont be saved!"
 msgstr ""
 
-#: inc/classes/Admin.php:786
+#: inc/classes/Admin.php:843
 msgid "Are you sure, you want to delete this redirection?"
 msgstr ""
 
-#: inc/classes/Admin.php:787
+#: inc/classes/Admin.php:844
 msgid "URL Missing. Please insert URL from your CSV file or choose file from the library."
 msgstr ""
 
-#: inc/classes/Admin.php:790
+#: inc/classes/Admin.php:847
 msgid "Are you sure, you want to delete this access token?"
 msgstr ""
 
-#: inc/classes/Admin.php:791
+#: inc/classes/Admin.php:848
 msgid "Can't delete access token because unexpected reasons."
 msgstr ""
 
-#: inc/classes/Admin.php:795
+#: inc/classes/Admin.php:852
 msgid "Contact"
 msgstr ""
 
-#: inc/classes/Admin.php:796
-#: inc/settings/sidebar.php:295
+#: inc/classes/Admin.php:853
+#: inc/settings/sidebar.php:319
 msgid "Resources"
 msgstr ""
 
-#: inc/classes/Admin.php:797
+#: inc/classes/Admin.php:854
 msgid "FAQ"
 msgstr ""
 
-#: inc/classes/Admin.php:798
+#: inc/classes/Admin.php:855
 msgid "Thank you for using"
 msgstr ""
 
-#: inc/classes/Admin.php:801
+#: inc/classes/Admin.php:858
 msgid "Are you sure you want to delete all these SEO redirects? You will no longer be able to recover data. We suggest to you made a backup before deleting."
 msgstr ""
 
-#: inc/classes/Admin.php:802
+#: inc/classes/Admin.php:859
 msgid "You didn't select anything."
 msgstr ""
 
-#: inc/classes/Admin.php:806
+#: inc/classes/Admin.php:863
 #: inc/classes/Metabox.php:694
 msgid "Country not found."
 msgstr ""
 
-#: inc/classes/Admin.php:807
+#: inc/classes/Admin.php:864
 #: inc/classes/Metabox.php:695
 msgid "Region not found."
 msgstr ""
 
-#: inc/classes/Admin.php:808
+#: inc/classes/Admin.php:865
 #: inc/classes/Metabox.php:696
 msgid "City not found."
 msgstr ""
 
-#: inc/classes/Admin.php:809
+#: inc/classes/Admin.php:866
 #: inc/classes/Metabox.php:697
 msgid "Postcode not found."
 msgstr ""
 
-#: inc/classes/Admin.php:812
+#: inc/classes/Admin.php:869
 #: inc/classes/Metabox.php:700
 msgid "Start typing the name of the country."
 msgstr ""
 
-#: inc/classes/Admin.php:813
+#: inc/classes/Admin.php:870
 #: inc/classes/Metabox.php:701
 msgid "Start typing the name of the region."
 msgstr ""
 
-#: inc/classes/Admin.php:814
+#: inc/classes/Admin.php:871
 #: inc/classes/Metabox.php:702
 msgid "Start typing the name of a city."
 msgstr ""
 
-#: inc/classes/Admin.php:815
+#: inc/classes/Admin.php:872
 #: inc/classes/Metabox.php:703
 msgid "Start typing the postcode."
 msgstr ""
 
-#: inc/classes/Admin.php:817
+#: inc/classes/Admin.php:874
 #: inc/classes/Metabox.php:705
 msgid "Searching, please wait..."
 msgstr ""
 
-#: inc/classes/Admin.php:818
+#: inc/classes/Admin.php:875
 #: inc/classes/Metabox.php:706
 msgid "Remove Item"
 msgstr ""
 
-#: inc/classes/Admin.php:819
+#: inc/classes/Admin.php:876
 #: inc/classes/Metabox.php:707
 msgid "Remove all items"
 msgstr ""
 
-#: inc/classes/Admin.php:820
+#: inc/classes/Admin.php:877
 #: inc/classes/Metabox.php:708
 msgid "Loading more results, please wait..."
 msgstr ""
 
-#: inc/classes/API.php:418
+#: inc/classes/API.php:425
 msgid "The daily geolocation lookup limit has been reached."
 msgstr ""
 
-#: inc/classes/API.php:427
+#: inc/classes/API.php:434
 msgid "This version of Geo Controller is unsupported by the API."
 msgstr ""
 
-#: inc/classes/API.php:591
+#: inc/classes/API.php:607
 msgid "The API could not confirm installation authentication."
 msgstr ""
 
-#: inc/classes/Browser.php:314
+#: inc/classes/Browser.php:311
 msgid "Browser Name:"
 msgstr ""
 
-#: inc/classes/Browser.php:315
+#: inc/classes/Browser.php:312
 msgid "Browser Version:"
 msgstr ""
 
-#: inc/classes/Browser.php:316
+#: inc/classes/Browser.php:313
 msgid "Browser User Agent String:"
 msgstr ""
 
-#: inc/classes/Browser.php:317
+#: inc/classes/Browser.php:314
 #: inc/plugins/woocommerce/woocommerce.php:250
 #: inc/plugins/woocommerce/woocommerce.php:281
 msgid "Platform:"
@@ -470,7 +460,7 @@ msgstr ""
 
 #: inc/classes/Defender.php:648
 #: inc/classes/Defender.php:651
-#: inc/settings/defender.php:277
+#: inc/settings/defender.php:272
 msgid "Recovery Login"
 msgstr ""
 
@@ -508,7 +498,7 @@ msgstr ""
 
 #: inc/classes/Geo_Banner.php:87
 #: inc/classes/REST.php:714
-#: inc/classes/REST.php:851
+#: inc/classes/REST.php:861
 msgid "You are not authorized to access this information!"
 msgstr ""
 
@@ -517,9 +507,9 @@ msgstr ""
 #: inc/classes/REST.php:662
 #: inc/classes/REST.php:737
 #: inc/classes/REST.php:749
-#: inc/classes/REST.php:867
-#: inc/classes/REST.php:879
-#: inc/classes/REST.php:891
+#: inc/classes/REST.php:877
+#: inc/classes/REST.php:889
+#: inc/classes/REST.php:901
 msgid "You are not authorized to access this information."
 msgstr ""
 
@@ -635,7 +625,7 @@ msgid "Cities"
 msgstr ""
 
 #: inc/classes/Geo_Banner.php:356
-#: inc/classes/Settings.php:184
+#: inc/classes/Settings.php:185
 #: inc/classes/Taxonomy.php:156
 #: inc/classes/Taxonomy.php:159
 #: inc/classes/Taxonomy.php:173
@@ -701,7 +691,6 @@ msgstr ""
 
 #. translators: 1: cfgeo shortcode, 2: simple property shortcode pattern.
 #: inc/classes/Help.php:81
-#, php-format
 msgid "Use %1$s for conditional content and formatted geographic output. Use %2$s for direct property output when Simple Shortcodes are enabled in Geo Controller settings."
 msgstr ""
 
@@ -888,7 +877,6 @@ msgstr ""
 
 #. translators: %s: map shortcode.
 #: inc/classes/Help.php:189
-#, php-format
 msgid "Use %s with the location and display attributes shown on this page. Copy a complete example when it is important to preserve quotes and multiline content."
 msgstr ""
 
@@ -1292,9 +1280,9 @@ msgid "Hide in Countries"
 msgstr ""
 
 #: inc/classes/Menus.php:72
-#: inc/settings/defender.php:186
-#: inc/settings/defender.php:202
-#: inc/settings/defender.php:218
+#: inc/settings/defender.php:181
+#: inc/settings/defender.php:197
+#: inc/settings/defender.php:213
 msgid "Select/Deselect all"
 msgstr ""
 
@@ -1371,7 +1359,6 @@ msgstr ""
 
 #. translators: 1: menu location name, 2: country name.
 #: inc/classes/Menus.php:587
-#, php-format
 msgid "%1$s for %2$s"
 msgstr ""
 
@@ -1416,7 +1403,7 @@ msgid "Longitude"
 msgstr ""
 
 #: inc/classes/Metabox.php:481
-#: inc/settings/defender.php:174
+#: inc/settings/defender.php:169
 msgid "Choose Countries"
 msgstr ""
 
@@ -1444,7 +1431,7 @@ msgid "Select the regions you want to redirect."
 msgstr ""
 
 #: inc/classes/Metabox.php:518
-#: inc/settings/defender.php:205
+#: inc/settings/defender.php:200
 msgid "Choose Cities"
 msgstr ""
 
@@ -1533,7 +1520,6 @@ msgstr ""
 
 #. translators: %s: plugin name.
 #: inc/classes/Notifications.php:108
-#, php-format
 msgid "You have been using <b> %1$s </b> plugin for a while. We hope you liked it!"
 msgstr ""
 
@@ -1559,7 +1545,6 @@ msgstr ""
 
 #. translators: %s: link to upgrade the GeoAPI service subscription.
 #: inc/classes/Notifications.php:156
-#, php-format
 msgid "If your website requires a higher volume of geolocation lookups, you can %s."
 msgstr ""
 
@@ -1569,7 +1554,6 @@ msgstr ""
 
 #. translators: %d: number of remaining lookups today.
 #: inc/classes/Notifications.php:161
-#, php-format
 msgid "You currently have %d GeoAPI lookups left for today."
 msgstr ""
 
@@ -1580,7 +1564,6 @@ msgstr ""
 #. translators: %s: link to disable notification documentation.
 #: inc/classes/Notifications.php:631
 #: inc/classes/Notifications.php:686
-#, php-format
 msgid "If you no longer wish to receive these notifications, please read how to %1$s."
 msgstr ""
 
@@ -1591,15 +1574,15 @@ msgstr ""
 
 #. translators: %s: link to the site homepage.
 #: inc/classes/Notifications.php:667
-#, php-format
 msgid "This email is automatically sent by Geo Controller via site %1$s."
 msgstr ""
 
+#: inc/classes/Consent.php:114
 #: inc/classes/Notifications.php:670
 #: inc/filters/license.php:212
 #: inc/filters/license.php:243
-#: inc/settings/debug.php:118
-#: inc/settings/sidebar.php:306
+#: inc/settings/debug.php:150
+#: inc/settings/sidebar.php:330
 msgid "Privacy Policy"
 msgstr ""
 
@@ -1613,25 +1596,21 @@ msgstr ""
 
 #. translators: %s: link to the Geo Controller website.
 #: inc/classes/Notifications.php:677
-#, php-format
 msgid "Powered by  %1$s."
 msgstr ""
 
 #. translators: 1: comma-separated plugin names, 2: final plugin name.
 #: inc/classes/Plugins.php:173
-#, php-format
 msgid "%1$s and %2$s"
 msgstr ""
 
 #. translators: %s: plugin names.
 #: inc/classes/Plugins.php:185
-#, php-format
 msgid "Attention %s enthusiasts!"
 msgstr ""
 
 #. translators: %s: link to the Geo Controller settings page.
 #: inc/classes/Plugins.php:190
-#, php-format
 msgid "Get ready to unleash the full potential of your website with <b>Geo Controller</b> integration. The plugins are all installed, active, and waiting for you to activate the magic. You need to go to the %s and activate the integration for the mentioned plugins."
 msgstr ""
 
@@ -1649,7 +1628,6 @@ msgstr ""
 
 #. translators: %s: plugin name.
 #: inc/classes/Plugins.php:226
-#, php-format
 msgid "Enable %s integration."
 msgstr ""
 
@@ -1720,7 +1698,7 @@ msgstr ""
 #: inc/filters/settings.php:819
 #: inc/plugins/elementor/widgets/cfgp-elementor-content-widget.php:180
 #: inc/plugins/elementor/widgets/cfgp-elementor-image-widget.php:198
-#: inc/settings/debug.php:364
+#: inc/settings/debug.php:375
 msgid "No"
 msgstr ""
 
@@ -1736,28 +1714,26 @@ msgstr ""
 msgid "Allow Geo Controller to integrate with existing installed plugins."
 msgstr ""
 
-#: inc/classes/Public.php:100
+#: inc/classes/Public.php:102
 msgid "Geo Controller CSS Classes"
 msgstr ""
 
-#: inc/classes/Public.php:377
+#: inc/classes/Public.php:379
 msgid "The geo controller could not update the CSS."
 msgstr ""
 
-#: inc/classes/Public.php:424
-#: inc/classes/Public.php:478
+#: inc/classes/Public.php:426
+#: inc/classes/Public.php:480
 msgid "CF Geoplugin JavaScript Objects"
 msgstr ""
 
 #. translators: %s: plugin title.
 #: inc/classes/Requirements.php:74
-#, php-format
 msgid "%1$s database update required!"
 msgstr ""
 
 #. translators: %s: plugin title.
 #: inc/classes/Requirements.php:79
-#, php-format
 msgid "%1$s has been updated! To keep things running smoothly, we have to update your database to the newest version."
 msgstr ""
 
@@ -1767,22 +1743,16 @@ msgstr ""
 
 #. translators: %s: plugin title.
 #: inc/classes/Requirements.php:108
-#, php-format
 msgid "NOTICE: The %s is disabled for some reason!"
 msgstr ""
 
 #. translators: %s: plugin title.
 #: inc/classes/Requirements.php:113
-#, php-format
-msgid ""
-"There has been some incompatibility with your server and %s is disabled.\r\n"
-"\r\n"
-"Please visit your admin panel, go to plugins page and check what is causing this problem."
+msgid "There has been some incompatibility with your server and %s is disabled.\r\n\r\nPlease visit your admin panel, go to plugins page and check what is causing this problem."
 msgstr ""
 
 #. translators: %s: plugin title.
 #: inc/classes/Requirements.php:146
-#, php-format
 msgid "%s requires the following PHP modules (extensions) to be activated:"
 msgstr ""
 
@@ -1800,19 +1770,16 @@ msgstr ""
 
 #. translators: 1: plugin title, 2: required PHP version.
 #: inc/classes/Requirements.php:177
-#, php-format
 msgid "The %1$s cannot run on PHP versions older than PHP %2$s. Please contact your host and ask them to upgrade."
 msgstr ""
 
 #. translators: 1: plugin title, 2: required WordPress version.
 #: inc/classes/Requirements.php:200
-#, php-format
 msgid "The %1$s cannot run on WordPress versions older than %2$s. Please update your WordPress installation."
 msgstr ""
 
 #. translators: %s: new plugin version.
 #: inc/classes/Requirements.php:242
-#, php-format
 msgid "Important upgrade notice for the version %s:"
 msgstr ""
 
@@ -1865,7 +1832,7 @@ msgstr ""
 msgid "Access token is invalid."
 msgstr ""
 
-#: inc/classes/REST.php:809
+#: inc/classes/REST.php:819
 msgid "No cached content found."
 msgstr ""
 
@@ -1883,7 +1850,6 @@ msgstr ""
 
 #. translators: %1$d: expected number of CSV columns.
 #: inc/classes/SEO.php:172
-#, php-format
 msgid "We did not find any valid CSV data. We did not make any changes. Make sure you have all %1$d columns properly defined."
 msgstr ""
 
@@ -1911,8 +1877,8 @@ msgstr ""
 
 #: inc/classes/SEO.php:228
 #: inc/classes/SEO.php:267
-#: inc/classes/Settings.php:101
-#: inc/settings/defender.php:112
+#: inc/classes/Settings.php:102
+#: inc/settings/defender.php:107
 msgid "Settings saved."
 msgstr ""
 
@@ -1941,14 +1907,12 @@ msgid "All"
 msgstr ""
 
 #: inc/classes/SEO_Redirection_Table.php:98
-#: inc/settings/debug.php:293
-#: inc/settings/settings.php:26
+#: inc/settings/debug.php:308
 msgid "Enabled"
 msgstr ""
 
 #: inc/classes/SEO_Redirection_Table.php:104
-#: inc/settings/debug.php:293
-#: inc/settings/settings.php:27
+#: inc/settings/debug.php:308
 msgid "Disabled"
 msgstr ""
 
@@ -2014,83 +1978,83 @@ msgstr ""
 msgid "Always"
 msgstr ""
 
-#: inc/classes/Settings.php:111
+#: inc/classes/Settings.php:112
 msgid "NONCE ERROR!"
 msgstr ""
 
-#: inc/classes/Settings.php:112
+#: inc/classes/Settings.php:113
 msgid "Nonce is incorrect or has expired. Please refresh the page and try again. Unable to save settings."
-msgstr ""
-
-#: inc/classes/Settings.php:117
-#: inc/classes/Settings.php:123
-msgid "FORM ERROR!"
 msgstr ""
 
 #: inc/classes/Settings.php:118
 #: inc/classes/Settings.php:124
+msgid "FORM ERROR!"
+msgstr ""
+
+#: inc/classes/Settings.php:119
+#: inc/classes/Settings.php:125
 msgid "The form was not submitted regularly. Unable to save settings."
 msgstr ""
 
-#: inc/classes/Settings.php:246
+#: inc/classes/Settings.php:247
 msgid "Add New"
 msgstr ""
 
-#: inc/classes/Settings.php:251
+#: inc/classes/Settings.php:252
 msgid "Import/Export"
 msgstr ""
 
-#: inc/classes/Settings.php:268
+#: inc/classes/Settings.php:269
 msgid "Devices per page"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:290
+#: inc/classes/Shortcodes.php:291
 msgid "CF GEOPLUGIN NOTICE: -Please define \"include\" or \"exclude\" attributes inside your shortcode on this shortcode mode."
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1250
+#: inc/classes/Shortcodes.php:1251
 msgid "Currency converter"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1254
-#: inc/classes/Shortcodes.php:1285
+#: inc/classes/Shortcodes.php:1255
+#: inc/classes/Shortcodes.php:1286
 #: inc/widgets/Currency_Converter.php:55
 #: inc/widgets/Currency_Converter.php:84
 msgid "From"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1255
-#: inc/classes/Shortcodes.php:1314
+#: inc/classes/Shortcodes.php:1256
+#: inc/classes/Shortcodes.php:1315
 #: inc/widgets/Currency_Converter.php:56
 #: inc/widgets/Currency_Converter.php:85
 msgid "To"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1256
+#: inc/classes/Shortcodes.php:1257
 msgid "Convert"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1277
+#: inc/classes/Shortcodes.php:1278
 #: inc/widgets/Currency_Converter.php:54
 #: inc/widgets/Currency_Converter.php:83
 msgid "Amount"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1410
+#: inc/classes/Shortcodes.php:1411
 msgid "Direct access is forbidden!"
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1413
+#: inc/classes/Shortcodes.php:1414
 msgid "Please enter valid decimal or integer format."
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1416
-#: inc/classes/Shortcodes.php:1458
+#: inc/classes/Shortcodes.php:1417
+#: inc/classes/Shortcodes.php:1459
 msgid "Sorry currently we are not able to do conversion. Please try again later."
 msgstr ""
 
-#: inc/classes/Shortcodes.php:1432
-#: inc/classes/Shortcodes.php:1436
+#: inc/classes/Shortcodes.php:1433
+#: inc/classes/Shortcodes.php:1437
 msgid "Undefined"
 msgstr ""
 
@@ -2126,7 +2090,6 @@ msgstr ""
 
 #. translators: %s: Localized license expiration date.
 #: inc/classes/Site_Health.php:135
-#, php-format
 msgid "The current Geo Controller license is due to expire on %s. Review its renewal status to avoid a change to standard lookup limits."
 msgstr ""
 
@@ -2181,7 +2144,6 @@ msgstr ""
 
 #. translators: %s: Comma-separated list of missing database tables.
 #: inc/classes/Site_Health.php:193
-#, php-format
 msgid "The database version is current, but the following Geo Controller tables could not be found: %s. The plugin cache, API tokens or redirection rules may not work correctly. Check database permissions and restore the missing tables from a backup or reinstall the plugin schema."
 msgstr ""
 
@@ -2255,7 +2217,6 @@ msgstr ""
 
 #. translators: 1: remaining requests, 2: total daily requests.
 #: inc/classes/Site_Health.php:283
-#, php-format
 msgid "The API currently reports %1$d of %2$d daily lookups remaining."
 msgstr ""
 
@@ -2265,7 +2226,6 @@ msgstr ""
 
 #. translators: 1: configured WooCommerce features, 2: daily limit.
 #: inc/classes/Site_Health.php:297
-#, php-format
 msgid "WooCommerce uses Geo Controller for %1$s, and the API reports no lookups remaining from the daily allowance of %2$d. Until the quota resets or unlimited access is restored, new location-dependent requests may fail. Check the API status and restore adequate lookup capacity."
 msgstr ""
 
@@ -2284,7 +2244,6 @@ msgstr ""
 
 #. translators: 1: configured WooCommerce features, 2: remaining lookup information.
 #: inc/classes/Site_Health.php:313
-#, php-format
 msgid "WooCommerce depends on Geo Controller for %1$s. %2$s Once the available lookups reach zero, new visitor geolocation requests can stop working until the quota resets. Check license entitlements or reduce dependence on the limited API."
 msgstr ""
 
@@ -2302,7 +2261,6 @@ msgstr ""
 
 #. translators: 1: configured WooCommerce features, 2: quota details.
 #: inc/classes/Site_Health.php:328
-#, php-format
 msgid "WooCommerce uses Geo Controller for %1$s. Although a license appears active locally, the API still reports a finite lookup allowance. %2$s Verify the license on the Geo Controller server before relying on uninterrupted geolocation."
 msgstr ""
 
@@ -2316,7 +2274,6 @@ msgstr ""
 
 #. translators: 1: configured WooCommerce features, 2: daily lookup allowance.
 #: inc/classes/Site_Health.php:343
-#, php-format
 msgid "WooCommerce uses Geo Controller for %1$s, but no active unlimited entitlement was detected. The free API provides up to %2$d IP lookups per domain per day. When the limit is reached, new geolocation results may be unavailable and WooCommerce location-dependent behavior may become unreliable. Review the entitlement or disable the dependent features."
 msgstr ""
 
@@ -2369,95 +2326,95 @@ msgstr ""
 msgid "Professional cache configuration (optional)"
 msgstr ""
 
-#: inc/classes/Site_Health.php:425
+#: inc/classes/Site_Health.php:416
 msgid "Geo Controller HTTP API timeout is invalid"
 msgstr ""
 
-#: inc/classes/Site_Health.php:427
+#: inc/classes/Site_Health.php:418
 msgid "The configured Geo Controller HTTP API timeout is zero or negative. Use a positive timeout (the settings screen supports 5 to 300 seconds) so remote geolocation requests can complete."
 msgstr ""
 
-#: inc/classes/Site_Health.php:428
+#: inc/classes/Site_Health.php:419
 msgid "Correct HTTP timeout"
 msgstr ""
 
-#: inc/classes/Site_Health.php:456
+#: inc/classes/Site_Health.php:447
 msgid "Geo Controller license activation has no detected problems"
 msgstr ""
 
-#: inc/classes/Site_Health.php:458
+#: inc/classes/Site_Health.php:449
 msgid "A locally active license was detected, with no incomplete activation, renewal requirement or expiration within the next 14 days. API lookup entitlement is assessed separately."
 msgstr ""
 
-#: inc/classes/Site_Health.php:466
+#: inc/classes/Site_Health.php:457
 msgid "Geo Controller API reports a successful response"
 msgstr ""
 
-#: inc/classes/Site_Health.php:468
+#: inc/classes/Site_Health.php:459
 msgid "The existing Geo Controller API result has status 200. This check does not make another geolocation request."
 msgstr ""
 
-#: inc/classes/Site_Health.php:482
+#: inc/classes/Site_Health.php:473
 msgid "Geo Controller database version is current"
 msgstr ""
 
-#: inc/classes/Site_Health.php:484
+#: inc/classes/Site_Health.php:475
 msgid "The stored Geo Controller database version matches the version required by the installed plugin."
 msgstr ""
 
-#: inc/classes/Site_Health.php:491
+#: inc/classes/Site_Health.php:482
 msgid "Geo Controller required database tables exist"
 msgstr ""
 
-#: inc/classes/Site_Health.php:493
+#: inc/classes/Site_Health.php:484
 msgid "All three required Geo Controller database tables were found during the Site Health schema check."
 msgstr ""
 
-#: inc/classes/Site_Health.php:505
+#: inc/classes/Site_Health.php:496
 msgid "Geo Controller WooCommerce integration is enabled"
 msgstr ""
 
-#: inc/classes/Site_Health.php:507
+#: inc/classes/Site_Health.php:498
 msgid "WooCommerce is active and the Geo Controller integration is enabled. Individual location-based features, payment rules and lookup allowance are evaluated separately."
 msgstr ""
 
-#: inc/classes/Site_Health.php:515
+#: inc/classes/Site_Health.php:506
 msgid "Geo Controller payment rules are configured"
 msgstr ""
 
-#: inc/classes/Site_Health.php:517
+#: inc/classes/Site_Health.php:508
 msgid "Country-based payment rules use the available customer or cached location. WooCommerce keeps its standard payment methods when the required location cannot be determined."
 msgstr ""
 
-#: inc/classes/Site_Health.php:548
+#: inc/classes/Site_Health.php:539
 msgid "WooCommerce geolocation has unlimited API lookup access"
 msgstr ""
 
-#: inc/classes/Site_Health.php:550
+#: inc/classes/Site_Health.php:541
 msgid "WooCommerce uses location-dependent Geo Controller features and the existing API response explicitly reports unlimited or lifetime lookup access."
 msgstr ""
 
-#: inc/classes/Site_Health.php:559
+#: inc/classes/Site_Health.php:550
 msgid "Geo Controller Google Maps API key is configured"
 msgstr ""
 
-#: inc/classes/Site_Health.php:561
+#: inc/classes/Site_Health.php:552
 msgid "Google Maps is enabled and a current or legacy API key is present. The key has not been validated against Google Maps services."
 msgstr ""
 
-#: inc/classes/Site_Health.php:577
+#: inc/classes/Site_Health.php:568
 msgid "Geo Controller Redis prerequisites are present"
 msgstr ""
 
-#: inc/classes/Site_Health.php:579
+#: inc/classes/Site_Health.php:570
 msgid "Experimental Redis caching is selected, the Redis PHP extension is loaded and WordPress reports an external object cache. Redis connectivity is not verified by this check."
 msgstr ""
 
-#: inc/classes/Site_Health.php:588
+#: inc/classes/Site_Health.php:579
 msgid "Geo Controller HTTP API timeout is positive"
 msgstr ""
 
-#: inc/classes/Site_Health.php:590
+#: inc/classes/Site_Health.php:581
 msgid "The configured API timeout is a positive numeric value, allowing remote requests time to complete."
 msgstr ""
 
@@ -2620,79 +2577,79 @@ msgstr ""
 msgid "404 - Not Found (not recommended)"
 msgstr ""
 
-#: inc/classes/Utilities.php:827
+#: inc/classes/Utilities.php:856
 msgid "HTTP redirect status code must be a redirection code, 3xx."
 msgstr ""
 
-#: inc/classes/Utilities.php:1997
+#: inc/classes/Utilities.php:2034
 msgid "B"
 msgstr ""
 
-#: inc/classes/Utilities.php:1998
+#: inc/classes/Utilities.php:2035
 msgid "KB"
 msgstr ""
 
-#: inc/classes/Utilities.php:1999
+#: inc/classes/Utilities.php:2036
 msgid "MB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2000
+#: inc/classes/Utilities.php:2037
 msgid "GB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2001
+#: inc/classes/Utilities.php:2038
 msgid "TB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2002
+#: inc/classes/Utilities.php:2039
 msgid "PB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2003
+#: inc/classes/Utilities.php:2040
 msgid "EB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2004
+#: inc/classes/Utilities.php:2041
 msgid "ZB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2005
+#: inc/classes/Utilities.php:2042
 msgid "YB"
 msgstr ""
 
-#: inc/classes/Utilities.php:2009
+#: inc/classes/Utilities.php:2046
 msgid "byte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2010
+#: inc/classes/Utilities.php:2047
 msgid "kilobyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2011
+#: inc/classes/Utilities.php:2048
 msgid "megabyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2012
+#: inc/classes/Utilities.php:2049
 msgid "gigabyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2013
+#: inc/classes/Utilities.php:2050
 msgid "terabyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2014
+#: inc/classes/Utilities.php:2051
 msgid "petabyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2015
+#: inc/classes/Utilities.php:2052
 msgid "exabyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2016
+#: inc/classes/Utilities.php:2053
 msgid "zettabyte"
 msgstr ""
 
-#: inc/classes/Utilities.php:2017
+#: inc/classes/Utilities.php:2054
 msgid "yottabyte"
 msgstr ""
 
@@ -2774,7 +2731,6 @@ msgstr ""
 
 #. translators: 1: license expiration date, 2: link to the Geo Controller account page.
 #: inc/filters/license.php:204
-#, php-format
 msgid "Your GeoAPI subscription expiration: %1$s. When a time-limited subscription expires, GeoAPI determines the applicable lookup allowance and service entitlements.<br><br>To review or deactivate your subscription, please visit your %2$s."
 msgstr ""
 
@@ -2788,13 +2744,12 @@ msgstr ""
 
 #. translators: 1: link to the privacy policy, 2: link to the terms and conditions.
 #: inc/filters/license.php:211
-#, php-format
 msgid "By purchasing and using this license, you have agreed to our %2$s in accordance with the %1$s."
 msgstr ""
 
 #: inc/filters/license.php:213
 #: inc/filters/license.php:244
-#: inc/settings/sidebar.php:302
+#: inc/settings/sidebar.php:326
 msgid "Terms & Conditions"
 msgstr ""
 
@@ -2828,7 +2783,6 @@ msgstr ""
 
 #. translators: 1: daily lookup limit, 2: remaining lookups today, 3: link to documentation about unlimited lookups.
 #: inc/filters/license.php:234
-#, php-format
 msgid "GeoAPI offers a standard allowance of %1$s daily lookups. The service currently reports %2$s lookups remaining today. Enter an existing subscription key to connect its service allowance, or read %3$s for details."
 msgstr ""
 
@@ -2838,12 +2792,11 @@ msgstr ""
 
 #. translators: 1: link to the privacy policy, 2: link to the terms and conditions.
 #: inc/filters/license.php:242
-#, php-format
 msgid "Before taking any action, please read and agree to the %1$s and %2$s."
 msgstr ""
 
-#: inc/filters/main_page.php:21
-#: inc/filters/main_page.php:106
+#: inc/filters/main_page.php:26
+#: inc/filters/main_page.php:116
 #: inc/settings/google_map.php:12
 #: inc/settings/google_map.php:30
 #: inc/settings/main_page.php:48
@@ -2851,110 +2804,109 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: inc/filters/main_page.php:25
-#: inc/filters/main_page.php:110
+#: inc/filters/main_page.php:30
+#: inc/filters/main_page.php:120
 msgid "Special dedicated short codes"
 msgstr ""
 
-#: inc/filters/main_page.php:29
-#: inc/filters/main_page.php:30
-#: inc/filters/main_page.php:114
-#: inc/filters/main_page.php:115
+#: inc/filters/main_page.php:34
+#: inc/filters/main_page.php:35
+#: inc/filters/main_page.php:124
+#: inc/filters/main_page.php:125
 msgid "You using mobile phone"
 msgstr ""
 
-#: inc/filters/main_page.php:33
-#: inc/filters/main_page.php:34
-#: inc/filters/main_page.php:118
-#: inc/filters/main_page.php:119
+#: inc/filters/main_page.php:38
+#: inc/filters/main_page.php:39
+#: inc/filters/main_page.php:128
+#: inc/filters/main_page.php:129
 msgid "You using Desktop"
 msgstr ""
 
-#: inc/filters/main_page.php:37
-#: inc/filters/main_page.php:38
-#: inc/filters/main_page.php:122
-#: inc/filters/main_page.php:123
+#: inc/filters/main_page.php:42
+#: inc/filters/main_page.php:43
+#: inc/filters/main_page.php:132
+#: inc/filters/main_page.php:133
 msgid "You are under VAT"
 msgstr ""
 
-#: inc/filters/main_page.php:41
-#: inc/filters/main_page.php:42
-#: inc/filters/main_page.php:126
-#: inc/filters/main_page.php:127
+#: inc/filters/main_page.php:46
+#: inc/filters/main_page.php:47
+#: inc/filters/main_page.php:136
+#: inc/filters/main_page.php:137
 msgid "You are NOT under VAT"
 msgstr ""
 
-#: inc/filters/main_page.php:45
-#: inc/filters/main_page.php:46
-#: inc/filters/main_page.php:130
-#: inc/filters/main_page.php:131
+#: inc/filters/main_page.php:50
+#: inc/filters/main_page.php:51
+#: inc/filters/main_page.php:140
+#: inc/filters/main_page.php:141
 msgid "You are from the EU"
 msgstr ""
 
-#: inc/filters/main_page.php:49
-#: inc/filters/main_page.php:50
-#: inc/filters/main_page.php:134
-#: inc/filters/main_page.php:135
+#: inc/filters/main_page.php:54
+#: inc/filters/main_page.php:55
+#: inc/filters/main_page.php:144
+#: inc/filters/main_page.php:145
 msgid "You are NOT from the EU"
 msgstr ""
 
-#: inc/filters/main_page.php:53
-#: inc/filters/main_page.php:54
-#: inc/filters/main_page.php:138
-#: inc/filters/main_page.php:139
+#: inc/filters/main_page.php:58
+#: inc/filters/main_page.php:59
+#: inc/filters/main_page.php:148
+#: inc/filters/main_page.php:149
 msgid "This is TOR network!"
 msgstr ""
 
-#: inc/filters/main_page.php:57
-#: inc/filters/main_page.php:142
+#: inc/filters/main_page.php:62
+#: inc/filters/main_page.php:152
 msgid "This is World-Wide-Web network!"
 msgstr ""
 
-#: inc/filters/main_page.php:58
-#: inc/filters/main_page.php:143
+#: inc/filters/main_page.php:63
+#: inc/filters/main_page.php:153
 msgid "This is World-Wide-Web network"
 msgstr ""
 
-#: inc/filters/main_page.php:61
 #: inc/filters/main_page.php:66
-#: inc/filters/main_page.php:146
-#: inc/filters/main_page.php:151
+#: inc/filters/main_page.php:71
+#: inc/filters/main_page.php:156
+#: inc/filters/main_page.php:161
 msgid "GPS is enabled"
 msgstr ""
 
-#: inc/filters/main_page.php:63
-#: inc/filters/main_page.php:148
+#: inc/filters/main_page.php:68
+#: inc/filters/main_page.php:158
 msgid "GPS is enabled."
 msgstr ""
 
-#: inc/filters/main_page.php:66
-#: inc/filters/main_page.php:151
+#: inc/filters/main_page.php:71
+#: inc/filters/main_page.php:161
 msgid "GPS is NOT enabled"
 msgstr ""
 
 #. translators: %s: link to the Geo Controller GPS extension.
-#: inc/filters/main_page.php:71
-#: inc/filters/main_page.php:156
-#, php-format
+#: inc/filters/main_page.php:76
+#: inc/filters/main_page.php:166
 msgid "GPS is enabled only with %s extension"
 msgstr ""
 
-#: inc/filters/main_page.php:73
-#: inc/filters/main_page.php:158
+#: inc/filters/main_page.php:78
+#: inc/filters/main_page.php:168
 msgid "Geo Controller GPS"
 msgstr ""
 
-#: inc/filters/main_page.php:83
-#: inc/filters/main_page.php:84
-#: inc/filters/main_page.php:168
-#: inc/filters/main_page.php:169
+#: inc/filters/main_page.php:88
+#: inc/filters/main_page.php:89
+#: inc/filters/main_page.php:178
+#: inc/filters/main_page.php:179
 msgid "Proxy connection"
 msgstr ""
 
-#: inc/filters/main_page.php:87
-#: inc/filters/main_page.php:88
-#: inc/filters/main_page.php:172
-#: inc/filters/main_page.php:173
+#: inc/filters/main_page.php:92
+#: inc/filters/main_page.php:93
+#: inc/filters/main_page.php:182
+#: inc/filters/main_page.php:183
 msgid "Is not proxy connection"
 msgstr ""
 
@@ -2962,7 +2914,6 @@ msgstr ""
 #: inc/filters/seo_redirection_form.php:55
 #: inc/filters/seo_redirection_import.php:17
 #: inc/filters/seo_redirection_table.php:17
-#, php-format
 msgid "The database table \"%s\" not exists! You can try to reactivate the Geo Controller to correct this error."
 msgstr ""
 
@@ -3158,9 +3109,9 @@ msgid "Authentication"
 msgstr ""
 
 #: inc/filters/settings-rest.php:59
-#: inc/settings/debug.php:45
-#: inc/settings/sidebar.php:150
-#: inc/settings/sidebar.php:200
+#: inc/settings/debug.php:80
+#: inc/settings/sidebar.php:174
+#: inc/settings/sidebar.php:224
 msgid "Lookup"
 msgstr ""
 
@@ -3219,7 +3170,6 @@ msgstr ""
 #. translators: %s: admin-ajax action name.
 #: inc/filters/settings-rest.php:83
 #: inc/filters/settings-rest.php:182
-#, php-format
 msgid "Endpoint action. Should always be: %s"
 msgstr ""
 
@@ -3274,7 +3224,6 @@ msgstr ""
 
 #. translators: %s: configured base currency code.
 #: inc/filters/settings-rest.php:222
-#, php-format
 msgid "The base currency (transaction currency) - The currency by which conversion is checked by geo location. Default: %s"
 msgstr ""
 
@@ -3384,7 +3333,6 @@ msgstr ""
 
 #. translators: %s is a link to the WooCommerce settings page
 #: inc/filters/settings.php:201
-#, php-format
 msgid "WooCommerce controls this functionality. To change the base currency, please update it in %s."
 msgstr ""
 
@@ -3418,7 +3366,6 @@ msgstr ""
 
 #. translators: %s: admin URL for the Menus screen.
 #: inc/filters/settings.php:242
-#, php-format
 msgid "This option allows you to control menu locations by geography. Once enabled, new options will appear in <strong>Appearance → <a href=\"%s\">Menus</a></strong>."
 msgstr ""
 
@@ -3639,7 +3586,7 @@ msgid "Define the maximum time a request is allowed to take before it times out.
 msgstr ""
 
 #: inc/filters/settings.php:499
-#: inc/settings/defender.php:164
+#: inc/settings/defender.php:159
 msgid "Whitelist"
 msgstr ""
 
@@ -3665,7 +3612,6 @@ msgstr ""
 
 #. translators: %s: link to the notification documentation.
 #: inc/filters/settings.php:523
-#, php-format
 msgid "This option is important and cannot be disabled here. If you want to turn off these notifications, %s."
 msgstr ""
 
@@ -3727,7 +3673,6 @@ msgstr ""
 
 #. translators: %s: link to the recommended proxy service.
 #: inc/filters/settings.php:605
-#, php-format
 msgid "Some servers do not share the real IP address for security reasons, or the IP may be blocked from geolocation. By using a proxy, you can bypass these restrictions and allow Geo Controller to work properly. However, on some servers, this may cause inaccurate geo information, so the option is disabled by default. You should test it on your setup and use it carefully. Need a proxy service? %s."
 msgstr ""
 
@@ -3876,12 +3821,11 @@ msgstr ""
 
 #. translators: %s: Contact Form 7 tag name.
 #: inc/plugins/contact-form-7/contact-form-7.php:138
-#, php-format
 msgid "To use \"%s\" tag added by Geo Controller, you need to define tag name and use it into your form. This tag will create hidden input field what will pickup geo information from the your visitor."
 msgstr ""
 
 #: inc/plugins/contact-form-7/contact-form-7.php:149
-#: inc/settings/debug.php:124
+#: inc/settings/debug.php:156
 msgid "Name"
 msgstr ""
 
@@ -3901,7 +3845,6 @@ msgstr ""
 #. translators: 1: Plugin name 2: PHP 3: Required PHP version
 #: inc/plugins/elementor/elementor.php:205
 #: inc/plugins/elementor/elementor.php:227
-#, php-format
 msgid "%1$s requires %2$s version %3$s or greater."
 msgstr ""
 
@@ -4047,7 +3990,7 @@ msgstr ""
 
 #: inc/plugins/elementor/widgets/cfgp-elementor-eu-widget.php:137
 #: inc/plugins/elementor/widgets/cfgp-elementor-vat-widget.php:127
-#: inc/settings/defender.php:150
+#: inc/settings/defender.php:145
 #: inc/settings/google_map.php:43
 msgid "Preview"
 msgstr ""
@@ -4083,7 +4026,6 @@ msgstr ""
 #. translators: %d: heading level number.
 #: inc/plugins/elementor/widgets/cfgp-elementor-eu-widget.php:232
 #: inc/plugins/elementor/widgets/cfgp-elementor-vat-widget.php:222
-#, php-format
 msgid "Heading H%1$d"
 msgstr ""
 
@@ -4384,370 +4326,284 @@ msgstr ""
 msgid "Payments Control"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:753
-#: inc/plugins/woocommerce/woocommerce.php:820
+#: inc/plugins/woocommerce/woocommerce.php:765
 #: inc/plugins/woocommerce/woocommerce.php:832
+#: inc/plugins/woocommerce/woocommerce.php:844
 msgid "Geo Controller Payments Control"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:755
+#: inc/plugins/woocommerce/woocommerce.php:767
 msgid "Configure payment methods for each country in a detailed and precise manner."
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:755
+#: inc/plugins/woocommerce/woocommerce.php:767
 msgid "Geolocation does not replace regulatory, sanctions, fraud prevention, or payment processor controls."
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:771
+#: inc/plugins/woocommerce/woocommerce.php:783
 msgid "Choose desired method"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:778
+#: inc/plugins/woocommerce/woocommerce.php:790
 msgid "Woocommerce Default"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:779
+#: inc/plugins/woocommerce/woocommerce.php:791
 msgid "Enable only in selected countries"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:780
+#: inc/plugins/woocommerce/woocommerce.php:792
 msgid "Disable only for selected countries"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:786
+#: inc/plugins/woocommerce/woocommerce.php:798
 msgid "Select countries"
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:822
+#: inc/plugins/woocommerce/woocommerce.php:834
 msgid "Currently we are not able to show desired options. Please try again later."
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:834
+#: inc/plugins/woocommerce/woocommerce.php:846
 msgid "No enabled woocommerce payments yet."
 msgstr ""
 
-#: inc/settings/debug.php:34
+#: inc/settings/debug.php:69
 msgid "Debug"
 msgstr ""
 
-#: inc/settings/debug.php:44
+#: inc/settings/debug.php:79
 msgid "IP Lookup"
 msgstr ""
 
-#: inc/settings/debug.php:55
+#: inc/settings/debug.php:90
 msgid "Received data"
 msgstr ""
 
-#: inc/settings/debug.php:56
+#: inc/settings/debug.php:91
 msgid "Sent data"
 msgstr ""
 
-#: inc/settings/debug.php:57
+#: inc/settings/debug.php:92
 msgid "Server statistics"
 msgstr ""
 
-#: inc/settings/debug.php:59
+#: inc/settings/debug.php:94
 msgid "Google map"
 msgstr ""
 
-#: inc/settings/debug.php:61
+#: inc/settings/debug.php:96
 msgid "Debugger"
 msgstr ""
 
-
-#: inc/settings/debug.php:76
-#: inc/settings/debug.php:105
+#: inc/settings/debug.php:107
+#: inc/settings/debug.php:137
 msgid "Return Field"
 msgstr ""
 
-#: inc/settings/debug.php:77
-#: inc/settings/debug.php:106
+#: inc/settings/debug.php:108
+#: inc/settings/debug.php:138
 msgid "Return Value"
 msgstr ""
 
-
 #. translators: %s: link to the privacy policy.
-#: inc/settings/debug.php:117
-#, php-format
+#: inc/settings/debug.php:149
 msgid "For information about how data is handled, please read the %s."
 msgstr ""
 
-#: inc/settings/debug.php:125
-#: inc/settings/debug.php:204
+#: inc/settings/debug.php:157
+#: inc/settings/debug.php:219
 msgid "Value"
 msgstr ""
 
-#: inc/settings/debug.php:126
+#: inc/settings/debug.php:158
 msgid "Info"
 msgstr ""
 
-#: inc/settings/debug.php:131
-msgid "IP"
-msgstr ""
-
-#: inc/settings/debug.php:133
-msgid "Your or Visitor's IP Address"
-msgstr ""
-
-#: inc/settings/debug.php:136
-msgid "Timestamp"
-msgstr ""
-
-#: inc/settings/debug.php:138
-msgid "Server Current Unix Timestamp"
-msgstr ""
-
-#: inc/settings/debug.php:141
-msgid "SIP"
-msgstr ""
-
-#: inc/settings/debug.php:142
-#: inc/settings/debug.php:289
+#: inc/settings/debug.php:304
 msgid "Proxy Enabled"
 msgstr ""
 
-#: inc/settings/debug.php:143
-msgid "Server IP Address"
-msgstr ""
-
-#: inc/settings/debug.php:146
-msgid "Host"
-msgstr ""
-
-#: inc/settings/debug.php:148
-msgid "Server Host Name"
-msgstr ""
-
-#: inc/settings/debug.php:151
-msgid "Email"
-msgstr ""
-
-
-#: inc/settings/debug.php:156
-msgid "Plugin Version"
-msgstr ""
-
-#: inc/settings/debug.php:158
-msgid "Geo Controller Version"
-msgstr ""
-
-#: inc/settings/debug.php:161
-msgid "WordPress Version"
-msgstr ""
-
-
-#: inc/settings/debug.php:166
-msgid "Spam Check"
-msgstr ""
-
-#: inc/settings/debug.php:171
-msgid "Sends a parameter that triggers a spam check on the site."
-msgstr ""
-
-#: inc/settings/debug.php:183
-msgid "Geo Controller License Key"
-msgstr ""
-
-#: inc/settings/debug.php:186
-msgid "Lifetime"
-msgstr ""
-
-#: inc/settings/debug.php:188
-msgid "License Expire"
-msgstr ""
-
-#: inc/settings/debug.php:199
+#: inc/settings/debug.php:214
 msgid "Information of your WordPress installation, server and browser"
 msgstr ""
 
-#: inc/settings/debug.php:203
+#: inc/settings/debug.php:218
 msgid "Field"
 msgstr ""
 
-#: inc/settings/debug.php:209
+#: inc/settings/debug.php:224
 msgid "Plugin ID"
 msgstr ""
 
-#: inc/settings/debug.php:213
+#: inc/settings/debug.php:228
 msgid "Plugin installed"
 msgstr ""
 
-#: inc/settings/debug.php:227
+#: inc/settings/debug.php:242
 msgid "Plugin updated"
 msgstr ""
 
-#: inc/settings/debug.php:245
+#: inc/settings/debug.php:260
 msgid "Deprecated support"
 msgstr ""
 
-#: inc/settings/debug.php:248
+#: inc/settings/debug.php:263
 msgid "Deprecated code support is activated."
 msgstr ""
 
-#: inc/settings/debug.php:249
+#: inc/settings/debug.php:264
 msgid "For now, we've approved the use of deprecated code by default to make transition easier. We recommend that you switch your project to new code as we will be removing support for deprecated code in the future."
 msgstr ""
 
-#: inc/settings/debug.php:254
+#: inc/settings/debug.php:269
 msgid "Read more..."
 msgstr ""
 
-#: inc/settings/debug.php:257
+#: inc/settings/debug.php:272
 msgid "Deprecated code support is not active."
 msgstr ""
 
-#: inc/settings/debug.php:262
+#: inc/settings/debug.php:277
 msgid "Server type"
 msgstr ""
 
-#: inc/settings/debug.php:265
+#: inc/settings/debug.php:280
 msgid "Local Server"
 msgstr ""
 
-#: inc/settings/debug.php:267
+#: inc/settings/debug.php:282
 msgid "Production Server"
 msgstr ""
 
-#: inc/settings/debug.php:272
+#: inc/settings/debug.php:287
 msgid "Site title"
 msgstr ""
 
-#: inc/settings/debug.php:276
+#: inc/settings/debug.php:291
 msgid "Tagline"
 msgstr ""
 
-#: inc/settings/debug.php:280
+#: inc/settings/debug.php:295
 msgid "WordPress address (URL)"
 msgstr ""
 
-#: inc/settings/debug.php:284
+#: inc/settings/debug.php:299
 msgid "WordPress host"
 msgstr ""
 
-#: inc/settings/debug.php:288
+#: inc/settings/debug.php:303
 msgid "Server IP"
 msgstr ""
 
-#: inc/settings/debug.php:292
+#: inc/settings/debug.php:307
 msgid "WordPress multisite"
 msgstr ""
 
-#: inc/settings/debug.php:296
-msgid "Admin email"
-msgstr ""
-
-#: inc/settings/debug.php:300
+#: inc/settings/debug.php:311
 msgid "Encoding for pages and feeds"
 msgstr ""
 
-#: inc/settings/debug.php:304
-msgid "WordPress version"
-msgstr ""
-
-#: inc/settings/debug.php:308
+#: inc/settings/debug.php:319
 msgid "Content-Type"
 msgstr ""
 
-#: inc/settings/debug.php:312
+#: inc/settings/debug.php:323
 msgid "Language"
 msgstr ""
 
-#: inc/settings/debug.php:316
+#: inc/settings/debug.php:327
 msgid "Server time"
 msgstr ""
 
-#: inc/settings/debug.php:320
+#: inc/settings/debug.php:331
 msgid "WordPress directory path"
 msgstr ""
 
-#: inc/settings/debug.php:324
+#: inc/settings/debug.php:335
 msgid "PHP: Version"
 msgstr ""
 
-#: inc/settings/debug.php:328
+#: inc/settings/debug.php:339
 msgid "PHP: Version ID"
 msgstr ""
 
-#: inc/settings/debug.php:332
+#: inc/settings/debug.php:343
 msgid "PHP: Architecture"
 msgstr ""
 
 #. translators: %d: PHP architecture bitness.
 #. translators: %d: operating system architecture bitness.
-#: inc/settings/debug.php:335
-#: inc/settings/debug.php:347
-#, php-format
+#: inc/settings/debug.php:346
+#: inc/settings/debug.php:358
 msgid "%dbit"
 msgstr ""
 
-#: inc/settings/debug.php:340
+#: inc/settings/debug.php:351
 msgid "PHP: Memory usage of the plugin"
 msgstr ""
 
-#: inc/settings/debug.php:344
+#: inc/settings/debug.php:355
 msgid "PHP: Operting system"
 msgstr ""
 
-#: inc/settings/debug.php:352
+#: inc/settings/debug.php:363
 msgid "PHP: Server Cache"
 msgstr ""
 
-#: inc/settings/debug.php:356
+#: inc/settings/debug.php:367
 msgid "Redis Cache"
 msgstr ""
 
-#: inc/settings/debug.php:361
+#: inc/settings/debug.php:372
 msgid "Memcached"
 msgstr ""
 
 #. translators: 1: Memcache documentation link, 2: Redis website link.
-#: inc/settings/debug.php:367
-#, php-format
+#: inc/settings/debug.php:378
 msgid "And if our plugin has an internal cache system, we strongly recommend using %1$s or %2$s to get the best performance."
 msgstr ""
 
-#: inc/settings/debug.php:375
+#: inc/settings/debug.php:386
 msgid "Browser"
 msgstr ""
 
 #. translators: 1: browser name, 2: browser version.
-#: inc/settings/debug.php:378
-#, php-format
+#: inc/settings/debug.php:389
 msgctxt "Debug: User agent (Browser)"
 msgid "%1$s (%2$s)"
 msgstr ""
 
-#: inc/settings/debug.php:384
+#: inc/settings/debug.php:395
 msgid "User platform"
 msgstr ""
 
-#: inc/settings/debug.php:388
+#: inc/settings/debug.php:399
 msgid "(mobile device)"
 msgstr ""
 
-#: inc/settings/debug.php:392
+#: inc/settings/debug.php:403
 msgid "WordPress debug"
 msgstr ""
 
-#: inc/settings/debug.php:393
+#: inc/settings/debug.php:404
 msgid "On"
 msgstr ""
 
-#: inc/settings/debug.php:393
+#: inc/settings/debug.php:404
 msgid "Off"
 msgstr ""
 
-#: inc/settings/debug.php:396
+#: inc/settings/debug.php:407
 msgid "Plugin directory path"
 msgstr ""
 
-#: inc/settings/debug.php:400
+#: inc/settings/debug.php:411
 msgid "Session API expire"
 msgstr ""
 
 #. translators: %d: session lifetime in minutes.
-#: inc/settings/debug.php:403
-#, php-format
+#: inc/settings/debug.php:414
 msgid "%d minutes"
 msgstr ""
 
@@ -4763,127 +4619,125 @@ msgstr ""
 msgid "Recovery link revoked."
 msgstr ""
 
-#: inc/settings/defender.php:107
+#: inc/settings/defender.php:102
 msgid "There is an error. Settings not saved."
 msgstr ""
 
-#: inc/settings/defender.php:137
+#: inc/settings/defender.php:132
 msgid "Anti Spam Protection & Site Restriction"
 msgstr ""
 
-#: inc/settings/defender.php:148
+#: inc/settings/defender.php:143
 msgid "General Defender Settings"
 msgstr ""
 
-#: inc/settings/defender.php:149
+#: inc/settings/defender.php:144
 msgid "Defender page"
 msgstr ""
 
-#: inc/settings/defender.php:155
+#: inc/settings/defender.php:150
 msgid "With Anti-Spam Protection you can block access from specific IPs, countries, states, and cities. Location names are not case-sensitive, but they must be entered correctly in English. These rules can affect public pages and WordPress administration, and location detection may be approximate, so test the whitelist and recovery link before relying on them."
 msgstr ""
 
-#: inc/settings/defender.php:161
+#: inc/settings/defender.php:156
 msgid "IP Restriction"
 msgstr ""
 
-#: inc/settings/defender.php:162
+#: inc/settings/defender.php:157
 msgid "Location Restriction"
 msgstr ""
 
-#: inc/settings/defender.php:163
+#: inc/settings/defender.php:158
 msgid "Proxy Restriction"
 msgstr ""
 
-#: inc/settings/defender.php:168
+#: inc/settings/defender.php:163
 msgid "IP addresses separated by commas or new lines"
 msgstr ""
 
-#: inc/settings/defender.php:189
+#: inc/settings/defender.php:184
 msgid "Choose Region"
 msgstr ""
 
-#: inc/settings/defender.php:223
+#: inc/settings/defender.php:218
 msgid "Protect your site from unwanted visitors using proxies and VPNs with just one click."
 msgstr ""
 
-#: inc/settings/defender.php:228
+#: inc/settings/defender.php:223
 msgid "Block Proxy"
 msgstr ""
 
-#: inc/settings/defender.php:229
+#: inc/settings/defender.php:224
 msgid "Do not block Proxy"
 msgstr ""
 
-#: inc/settings/defender.php:243
+#: inc/settings/defender.php:238
 msgid "Enter the IP addresses you want to whitelist and separate them with a comma or a new line"
 msgstr ""
 
 #. translators: %s: link to disable the blacklist check in plugin settings.
-#: inc/settings/defender.php:255
-#, php-format
+#: inc/settings/defender.php:250
 msgid "Automatic IP Address Blacklist Check is enabled. All of these IPs come from a trusted source, and most of them are bots and crawlers. Blacklisted IPs will be automatically recognized and blocked. If you don’t want this kind of protection, %s."
 msgstr ""
 
-#: inc/settings/defender.php:257
+#: inc/settings/defender.php:252
 msgid "disable it in the plugin settings"
 msgstr ""
 
 #. translators: %s: link to enable the blacklist check in plugin settings.
-#: inc/settings/defender.php:267
-#, php-format
+#: inc/settings/defender.php:262
 msgid "Automatic IP Address Blacklist Check is NOT enabled. If you want additional protection, %s."
 msgstr ""
 
-#: inc/settings/defender.php:269
+#: inc/settings/defender.php:264
 msgid "enable it in the settings"
 msgstr ""
 
-#: inc/settings/defender.php:278
+#: inc/settings/defender.php:273
 msgid "Generate a one-time link that can open only the WordPress login page for 15 minutes after it is used. The token is shown only once and is never stored in plain text."
 msgstr ""
 
-#: inc/settings/defender.php:279
+#: inc/settings/defender.php:274
 msgid "Recovery link status:"
 msgstr ""
 
-#: inc/settings/defender.php:279
+#: inc/settings/defender.php:274
 msgid "Active"
 msgstr ""
 
-#: inc/settings/defender.php:279
+#: inc/settings/defender.php:274
 msgid "Not generated"
 msgstr ""
 
-#: inc/settings/defender.php:281
+#: inc/settings/defender.php:276
 msgid "Generate Recovery Link"
 msgstr ""
 
-#: inc/settings/defender.php:282
+#: inc/settings/defender.php:277
 msgid "Revoke the current recovery link?"
 msgstr ""
 
-#: inc/settings/defender.php:282
+#: inc/settings/defender.php:277
 msgid "Revoke Recovery Link"
 msgstr ""
 
-#: inc/settings/defender.php:288
+#: inc/settings/defender.php:283
 msgid "Save this link in a secure place. It cannot be shown again."
 msgstr ""
 
-#: inc/settings/defender.php:291
+#: inc/settings/defender.php:286
 msgid "Copy Recovery Link"
 msgstr ""
 
-#: inc/settings/defender.php:302
+#: inc/settings/defender.php:297
 msgid "Copied!"
 msgstr ""
 
-#: inc/settings/defender.php:322
+#: inc/settings/defender.php:317
 msgid "These options will remove all your content, templates, and designs, and display custom messages to your visitors."
 msgstr ""
 
-#: inc/settings/defender.php:330
+#: inc/settings/defender.php:325
 msgid "Message that is displayed to a blocked visitor (HTML allowed)"
 msgstr ""
 
@@ -4911,13 +4765,11 @@ msgstr ""
 
 #. translators: %s: Google Maps shortcode.
 #: inc/settings/google_map.php:54
-#, php-format
 msgid "CF GeoPlugin allows you to easily place Google Maps in your WordPress site using the simple shortcode %s."
 msgstr ""
 
 #. translators: %s: Google Maps shortcode.
 #: inc/settings/google_map.php:65
-#, php-format
 msgid "The list below contains all available settings for the %s shortcode."
 msgstr ""
 
@@ -4928,7 +4780,7 @@ msgstr ""
 
 #: inc/settings/google_map.php:75
 #: inc/settings/google_map.php:135
-#: inc/settings/sidebar.php:270
+#: inc/settings/sidebar.php:294
 msgid "Information"
 msgstr ""
 
@@ -4947,7 +4799,6 @@ msgstr ""
 
 #. translators: %s: additional note about the default latitude behavior.
 #: inc/settings/google_map.php:87
-#, php-format
 msgid "Latitude is an angle ranging from 0° at the Equator to 90° (North or South) at the poles.%s"
 msgstr ""
 
@@ -5037,13 +4888,11 @@ msgstr ""
 
 #. translators: %s: Google Maps shortcode example.
 #: inc/settings/google_map.php:154
-#, php-format
 msgid "If you want to place a simple Google Map in your post or page, just insert the shortcode like this: %s – it will display the location based on the visitor’s geolocation."
 msgstr ""
 
 #. translators: 1: list of optional shortcode attributes, 2: Google Maps shortcode example.
 #: inc/settings/google_map.php:163
-#, php-format
 msgid "If you want to display your own company street address inside a Google Map, you can add the optional attributes %1$s. For example: %2$s – this will show your company location on Google Maps."
 msgstr ""
 
@@ -5062,7 +4911,6 @@ msgstr ""
 
 #. translators: %s: HTML example shown inside the map info box.
 #: inc/settings/google_map.php:183
-#, php-format
 msgid "If you want to use HTML inside the map and display an info box:<br><br>%s"
 msgstr ""
 
@@ -5076,7 +4924,6 @@ msgstr ""
 
 #. translators: %s: license expiration date.
 #: inc/settings/license.php:23
-#, php-format
 msgid "Your license is successfully active until %s"
 msgstr ""
 
@@ -5086,7 +4933,6 @@ msgstr ""
 
 #. translators: %d: number of geolocation lookups available per day.
 #: inc/settings/license.php:35
-#, php-format
 msgid "Your license is no longer providing unlimited lookups. Geo Controller is currently using the standard daily limit of %d lookups. Your existing activation has been preserved; renew your existing license to restore unlimited API lookups."
 msgstr ""
 
@@ -5111,7 +4957,6 @@ msgstr ""
 #. translators: %s: link to the shortcode documentation.
 #: inc/settings/main_page.php:94
 #: inc/settings/main_page.php:154
-#, php-format
 msgid "The usage and functionality of these shortcodes are explained in our %s."
 msgstr ""
 
@@ -5142,7 +4987,6 @@ msgstr ""
 
 #. translators: %s: link to the tags documentation.
 #: inc/settings/main_page.php:210
-#, php-format
 msgid "These special tags are designed for quickly inserting geo-information into pages and posts. They allow the use of geo-information in page titles and content, categories, and other taxonomies. They can also be used in widgets, various page builders, and are supported by several SEO plugins such as Yoast, All in One SEO Pack, SEO Framework, and Rank Math. For more details, please read our %s."
 msgstr ""
 
@@ -5160,7 +5004,6 @@ msgstr ""
 
 #. translators: 1: CSS class example for showing content, 2: CSS class example for hiding content, 3: geo property placeholder.
 #: inc/settings/main_page.php:268
-#, php-format
 msgid "A different CSS class is generated for each state, city, or region following this principle: %1$s or %2$s, where %3$s represents the geo-location name in lowercase letters with multiple words separated by a dash."
 msgstr ""
 
@@ -5184,206 +5027,199 @@ msgstr ""
 msgid "Hide content"
 msgstr ""
 
-#: inc/settings/sidebar.php:65
+#: inc/settings/sidebar.php:68
 msgid "Live News & info"
 msgstr ""
 
-#: inc/settings/sidebar.php:83
+#: inc/settings/sidebar.php:96
 msgid "Statistic"
 msgstr ""
 
-#: inc/settings/sidebar.php:153
+#: inc/settings/sidebar.php:177
 msgid "Congratulations, your license includes lifetime lookup access."
 msgstr ""
 
-#: inc/settings/sidebar.php:157
+#: inc/settings/sidebar.php:181
 msgid "You have unlimited lookups available until:"
 msgstr ""
 
-#: inc/settings/sidebar.php:161
+#: inc/settings/sidebar.php:185
 msgid "You have unlimited lookups."
 msgstr ""
 
 #. translators: 1: used lookups, 2: remaining lookups, 3: daily lookup limit.
-#: inc/settings/sidebar.php:170
-#, php-format
+#: inc/settings/sidebar.php:194
 msgid "You have used %1$d of the %3$d available lookups. This means you have %2$d lookups remaining today."
 msgstr ""
 
-#: inc/settings/sidebar.php:178
+#: inc/settings/sidebar.php:202
 msgid "Your GeoAPI lookup allowance is running low. New geolocation lookups may become unavailable until the service allowance resets."
 msgstr ""
 
-#: inc/settings/sidebar.php:182
+#: inc/settings/sidebar.php:206
 msgid "Your GeoAPI subscription has expired. The applicable lookup allowance is determined by the external service."
 msgstr ""
 
-#: inc/settings/sidebar.php:184
+#: inc/settings/sidebar.php:208
 msgid "Renew your license"
 msgstr ""
 
 #. translators: 1: link to unlimited lookup documentation, 2: link to the license activation screen.
-#: inc/settings/sidebar.php:189
-#, php-format
+#: inc/settings/sidebar.php:213
 msgid "If you want to get %1$s, you need to %2$s."
 msgstr ""
 
-#: inc/settings/sidebar.php:190
+#: inc/settings/sidebar.php:214
 msgid "unlimited lookups"
 msgstr ""
 
-#: inc/settings/sidebar.php:191
+#: inc/settings/sidebar.php:215
 msgid "activate your license"
 msgstr ""
 
-#: inc/settings/sidebar.php:195
+#: inc/settings/sidebar.php:219
 msgid "You have used all your lookups. They will be available again tomorrow."
 msgstr ""
 
-#: inc/settings/sidebar.php:201
+#: inc/settings/sidebar.php:225
 msgid "Lookup is not available."
 msgstr ""
 
-#: inc/settings/sidebar.php:207
+#: inc/settings/sidebar.php:231
 msgid "Quality"
 msgstr ""
 
-#: inc/settings/sidebar.php:238
+#: inc/settings/sidebar.php:262
 msgid "60%+ Off on Referral:"
 msgstr ""
 
-#: inc/settings/sidebar.php:239
+#: inc/settings/sidebar.php:263
 msgid "Geo Controller uses an API hosted on Digital Ocean servers. Get yours now!"
 msgstr ""
 
-#: inc/settings/sidebar.php:239
+#: inc/settings/sidebar.php:263
 msgid "Geo Controller Uses an API Hosted on Digital Ocean Cloud Servers. Get yours now!"
 msgstr ""
 
-#: inc/settings/sidebar.php:247
+#: inc/settings/sidebar.php:271
 msgid "We have created many good projects, do you want to we create something for you?"
 msgstr ""
 
-#: inc/settings/sidebar.php:269
+#: inc/settings/sidebar.php:293
 msgid "Announcements"
 msgstr ""
 
-#: inc/settings/sidebar.php:269
-#: inc/settings/sidebar.php:271
-#: inc/settings/sidebar.php:272
-#: inc/settings/sidebar.php:357
+#: inc/settings/sidebar.php:293
+#: inc/settings/sidebar.php:295
+#: inc/settings/sidebar.php:296
+#: inc/settings/sidebar.php:381
 msgid "(opens in a new tab)"
 msgstr ""
 
-#: inc/settings/sidebar.php:271
+#: inc/settings/sidebar.php:295
 msgid "Tutorial"
 msgstr ""
 
-#: inc/settings/sidebar.php:272
+#: inc/settings/sidebar.php:296
 msgid "Case Study"
 msgstr ""
 
-#: inc/settings/sidebar.php:291
+#: inc/settings/sidebar.php:315
 msgid "Pricing"
 msgstr ""
 
-#: inc/settings/sidebar.php:310
+#: inc/settings/sidebar.php:334
 msgid "Cookie Policy"
 msgstr ""
 
-#: inc/settings/sidebar.php:317
+#: inc/settings/sidebar.php:341
 msgid "Disclaimer / Legal Notice"
 msgstr ""
 
-#: inc/settings/sidebar.php:321
+#: inc/settings/sidebar.php:345
 msgid "Accessibility Statement"
 msgstr ""
 
 #. translators: 1: copyright start year, 2: current year.
-#: inc/settings/sidebar.php:333
-#, php-format
+#: inc/settings/sidebar.php:357
 msgid "Copyright © %1$d-%2$d Geo Controller. All rights reserved."
 msgstr ""
 
-#: inc/settings/sidebar.php:404
+#: inc/settings/sidebar.php:428
 msgid "Geo Controller Details"
 msgstr ""
 
-#: inc/settings/sidebar.php:406
+#: inc/settings/sidebar.php:430
 msgid "Last Updated"
 msgstr ""
 
-#: inc/settings/sidebar.php:407
+#: inc/settings/sidebar.php:431
 msgid "Homepage"
 msgstr ""
 
-#: inc/settings/sidebar.php:408
+#: inc/settings/sidebar.php:432
 msgid "WordPress Support"
 msgstr ""
 
 #. translators: %s: current WordPress version.
-#: inc/settings/sidebar.php:414
-#, php-format
+#: inc/settings/sidebar.php:438
 msgid "Supported on WordPress version %s"
 msgstr ""
 
 #. translators: %s: required WordPress version.
-#: inc/settings/sidebar.php:423
-#, php-format
+#: inc/settings/sidebar.php:447
 msgid "This plugin requires WordPress version %s or higher."
 msgstr ""
 
-#: inc/settings/sidebar.php:429
+#: inc/settings/sidebar.php:453
 msgid "PHP Support"
 msgstr ""
 
 #. translators: %s: current PHP version.
-#: inc/settings/sidebar.php:437
-#, php-format
+#: inc/settings/sidebar.php:461
 msgid "Supported on PHP version %s"
 msgstr ""
 
 #. translators: 1: current PHP version, 2: required PHP version.
-#: inc/settings/sidebar.php:446
-#, php-format
+#: inc/settings/sidebar.php:470
 msgid "This plugin does not support PHP version %1$s. Please use PHP version %2$s or higher."
 msgstr ""
 
-#: inc/settings/sidebar.php:471
+#: inc/settings/sidebar.php:495
 msgid "Incomparable"
 msgstr ""
 
-#: inc/settings/sidebar.php:472
+#: inc/settings/sidebar.php:496
 msgid "Excellent"
 msgstr ""
 
-#: inc/settings/sidebar.php:473
+#: inc/settings/sidebar.php:497
 msgid "Perfect"
 msgstr ""
 
-#: inc/settings/sidebar.php:474
+#: inc/settings/sidebar.php:498
 msgid "Good"
 msgstr ""
 
-#: inc/settings/sidebar.php:475
+#: inc/settings/sidebar.php:499
 msgid "Weak"
 msgstr ""
 
-#: inc/settings/sidebar.php:476
+#: inc/settings/sidebar.php:500
 msgid "Bad"
 msgstr ""
 
-#: inc/settings/sidebar.php:517
+#: inc/settings/sidebar.php:541
 msgid "UNLIMITED"
 msgstr ""
 
-#: inc/settings/sidebar.php:519
+#: inc/settings/sidebar.php:543
 msgid "EXPIRED"
 msgstr ""
 
-#: inc/settings/sidebar.php:521
-#: inc/settings/sidebar.php:523
-#: inc/settings/sidebar.php:525
+#: inc/settings/sidebar.php:545
+#: inc/settings/sidebar.php:547
+#: inc/settings/sidebar.php:549
 msgid "Available"
 msgstr ""
 
@@ -5433,11 +5269,13 @@ msgstr ""
 msgid "Disable Live News & Info"
 msgstr ""
 
-#: inc/settings/debug.php:42 inc/settings/debug.php:193
+#: inc/settings/debug.php:42
+#: inc/settings/debug.php:164
+#: inc/settings/debug.php:225
 msgid "Masked"
 msgstr ""
 
-#: inc/settings/debug.php:101
+#: inc/settings/debug.php:102
 msgid "Location data available to Geo Controller from the API or cache."
 msgstr ""
 
@@ -5481,7 +5319,7 @@ msgstr ""
 msgid "Credential value is hidden."
 msgstr ""
 
-#: inc/settings/debug.php:283
+#: inc/settings/debug.php:315
 msgid "Local WordPress version"
 msgstr ""
 
@@ -5489,14 +5327,91 @@ msgstr ""
 msgid "Payment method restrictions depend on available customer location data. If the free GeoAPI daily lookup allowance is exhausted or the service is temporarily unavailable, cached data and WooCommerce customer location information will be used where available. If the customer's location cannot be determined, location-based payment restrictions may not be applied."
 msgstr ""
 
-#: inc/plugins/woocommerce/woocommerce.php:713
-msgid "For high-traffic stores, we recommend activating a GeoAPI subscription with a higher lookup allowance to reduce the risk of exhausting the daily limit."
-msgstr ""
-
 #: inc/plugins/woocommerce/woocommerce.php:714
 msgid "View GeoAPI subscription plans"
 msgstr ""
 
+#: inc/classes/API.php:335
+msgid "GeoAPI requires your consent before connecting to the geolocation service. Please review and approve the request in Geo Controller to continue using GeoAPI."
+msgstr ""
+
+#: inc/classes/Admin.php:461
+msgid "GeoAPI requires explicit administrator consent before the plugin makes remote requests."
+msgstr ""
+
+#: inc/classes/Consent.php:77
+msgid "GeoAPI requests can send visitor and server IP addresses, the site hostname, plugin version, timestamp, and lookup options such as currency, DNS, and spam checks. Requests can include subscription or authentication credentials where applicable. Installation enrollment also sends the site hostname, installation ID, registration key, and enrollment ticket. If local IP detection cannot determine a public address, the site may contact ident.me, which receives the server IP address."
+msgstr ""
+
+#: inc/classes/Consent.php:100
+msgid "GeoAPI is disconnected. You can reconnect in Geo Controller settings."
+msgstr ""
+
+#: inc/classes/Consent.php:105
+msgid "Geo Controller - Action required"
+msgstr ""
+
+#: inc/classes/Consent.php:107
+msgid "To comply with the WordPress.org plugin review requirements, GeoAPI now requires your explicit consent before connecting to the geolocation service. This is a compliance requirement, not a change to our service, pricing or your existing subscription."
+msgstr ""
+
+#: inc/classes/Consent.php:110
+msgid "Network consent applies to sites that have no saved GeoAPI preference."
+msgstr ""
+
+#: inc/classes/Consent.php:113
+msgid "Terms of Use"
+msgstr ""
+
+#: inc/classes/Consent.php:128
+#: inc/classes/Consent.php:139
+msgid "GeoAPI connection"
+msgstr ""
+
+#: inc/classes/Consent.php:141
+msgid "Disconnecting the network stops remote lookups for sites that use the network preference. Sites with their own consent manage their connection in site settings."
+msgstr ""
+
+#: inc/classes/Consent.php:157
+msgid "Connect GeoAPI"
+msgstr ""
+
+#: inc/classes/Consent.php:157
+msgid "Disconnect GeoAPI"
+msgstr ""
+
+#: inc/classes/Consent.php:166
+msgid "Use the GeoAPI connection form to change consent."
+msgstr ""
+
+#: inc/classes/Consent.php:177
+msgid "You are not allowed to change GeoAPI consent."
+msgstr ""
+
+#: inc/classes/Consent.php:186
+msgid "GeoAPI consent could not be saved. Please try again."
+msgstr ""
+
+#: inc/classes/Consent.php:298
+msgid "Geo Controller: WordPress.org requires your consent"
+msgstr ""
+
+#: inc/classes/Consent.php:300
+msgid "The WordPress.org plugin review requires an administrator to explicitly authorize GeoAPI. This is a plugin review requirement, not a voluntary change to our service."
+msgstr ""
+
+#: inc/classes/Consent.php:301
+msgid "Your existing licenses and settings are preserved. New remote lookups require administrator authorization."
+msgstr ""
+
+#: inc/classes/Consent.php:302
+msgid "Open Geo Controller settings to review the data disclosure and connect GeoAPI."
+msgstr ""
+
+#: inc/plugins/woocommerce/woocommerce.php:713
+msgid "For high-traffic stores, we recommend activating a GeoAPI subscription with a higher lookup allowance to ensure consistent access to geolocation data and reduce the risk of exhausting the daily limit."
+msgstr ""
+
 #: inc/plugins/woocommerce/woocommerce.php:717
-msgid "A paid subscription is not required to use this feature. This feature should not be used as the sole mechanism for mandatory payment restrictions."
+msgid "WooCommerce Payments Control is fully available regardless of your GeoAPI subscription status."
 msgstr ""

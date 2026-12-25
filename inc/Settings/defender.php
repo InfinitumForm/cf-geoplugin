@@ -82,23 +82,18 @@ if (
 
     $cfgp_updates = [];
 
-    /*
-     * Let's read POST, sanitize and save inside database
-     *
-     * Santization is added inside CFGP_Options::sanitize();
-     */
-    foreach ($_POST as $key => $value) {
-        if (in_array($key, [
-            'submit',
-            'cfgp_recovery_action',
-            'cfgp_recovery_nonce',
-            '_wpnonce',
-            '_wp_http_referer',
-        ], true)) {
+    // set() sanitizes values before option hooks and storage, preserving allowed editor HTML.
+    foreach (['block_ip', 'block_country', 'block_region', 'block_city', 'block_proxy', 'ip_whitelist', 'block_country_messages'] as $cfgp_field) {
+        if (!isset($_POST[$cfgp_field])) {
             continue;
         }
 
-        $cfgp_updates[] = CFGP_Options::set($key, $value);
+        $cfgp_value = wp_unslash($_POST[$cfgp_field]);
+        if (!is_string($cfgp_value)
+            && !(is_array($cfgp_value) && in_array($cfgp_field, ['block_country', 'block_region', 'block_city'], true))) {
+            continue;
+        }
+        $cfgp_updates[] = CFGP_Options::set($cfgp_field, $cfgp_value);
     }
 
     if (in_array('false', $cfgp_updates, true) !== false || count($cfgp_updates) == 0) {
